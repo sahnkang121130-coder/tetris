@@ -1,0 +1,2894 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>TETRIS — Modern Guideline Tetris</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-main: #0b0b0f;
+            --bg-panel: #13131a;
+            --border-color: #252533;
+            --accent: #7c4dff;
+            --text-primary: #f1f5f9;
+            --text-secondary: #8b94a8;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-main);
+            color: var(--text-primary);
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            height: 100vh;
+            height: 100dvh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .font-mono-num {
+            font-family: 'JetBrains Mono', monospace;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .bg-tetrio-grid {
+            background-image: 
+                radial-gradient(circle at 50% 35%, rgba(124, 77, 255, 0.08) 0%, transparent 60%),
+                linear-gradient(to right, rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+            background-size: 100% 100%, 32px 32px, 32px 32px;
+        }
+
+        #board-wrapper {
+            transition: transform 0.05s cubic-bezier(0.2, 0.8, 0.2, 1);
+            box-shadow: 0 0 40px rgba(0, 0, 0, 0.85), 0 0 1px 1px rgba(255, 255, 255, 0.12);
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: #232332;
+            height: 6px;
+            border-radius: 999px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #a78bfa;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(167, 139, 250, 0.6);
+            transition: transform 0.1s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+            background: #c4b5fd;
+        }
+
+        @keyframes calloutPop {
+            0% { opacity: 0; transform: translateY(8px) scale(0.9); }
+            15% { opacity: 1; transform: translateY(0) scale(1.04); }
+            80% { opacity: 1; transform: translateY(-4px) scale(1); }
+            100% { opacity: 0; transform: translateY(-12px) scale(0.96); }
+        }
+        .callout-anim {
+            animation: calloutPop 1.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #13131a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2e2e42;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="bg-tetrio-grid items-center justify-between">
+
+    <!-- Top Navigation Bar -->
+    <header id="top-header" class="w-full max-w-6xl px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 border-b border-white/5 bg-[#0e0e14]/80 backdrop-blur-md z-20 shrink-0">
+        <div class="flex items-center gap-3">
+            <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-violet-600 to-indigo-600 flex items-center justify-center font-black text-white shadow-lg shadow-violet-600/30 text-sm tracking-tighter">
+                T
+            </div>
+            <div>
+                <h1 class="text-sm sm:text-base font-extrabold tracking-wider text-white flex items-center gap-2">
+                    TETRIS <span class="text-xs font-semibold px-2 py-0.5 rounded bg-violet-500/20 text-violet-300 border border-violet-500/30">SOLO</span>
+                </h1>
+            </div>
+        </div>
+
+        <!-- Mode Selector Tabs -->
+        <nav class="flex items-center bg-[#161620] p-1 rounded-xl border border-white/5" id="mode-tabs">
+            <button data-mode="40L" class="mode-btn px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all bg-violet-600 text-white shadow-md shadow-violet-600/25">
+                40 LINES
+            </button>
+            <button data-mode="BLITZ" class="mode-btn px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-400 hover:text-white transition-all">
+                BLITZ
+            </button>
+            <button data-mode="ZEN" class="mode-btn px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-400 hover:text-white transition-all">
+                ZEN
+            </button>
+        </nav>
+
+        <!-- Action Buttons -->
+        <div class="flex items-center gap-2">
+            <button id="btn-leaderboard" title="실시간 랭킹 및 내 계정 정보" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-xs sm:text-sm font-bold text-emerald-300 transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+                </svg>
+                <span id="header-nickname" class="max-w-[80px] truncate">Player</span>
+            </button>
+            <button id="btn-sound" title="효과음 켜기/끄기" class="p-2 rounded-xl bg-[#161620] hover:bg-[#1f1f2e] border border-white/5 text-slate-300 transition-colors">
+                <svg id="icon-sound-on" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+                </svg>
+                <svg id="icon-sound-off" class="w-5 h-5 hidden text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/>
+                </svg>
+            </button>
+            <button id="btn-settings" title="조작감 설정" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#161620] hover:bg-[#1f1f2e] border border-white/5 text-xs sm:text-sm font-bold text-slate-200 transition-colors">
+                <svg class="w-4 h-4 text-violet-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                </svg>
+                <span>조작 설정</span>
+            </button>
+            <button id="btn-pause" title="일시정지 (ESC / P)" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-xs sm:text-sm font-bold text-amber-300 transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+                <span class="hidden sm:inline">일시정지</span>
+            </button>
+            <button id="btn-restart" title="다시 시작 (R)" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-xs sm:text-sm font-bold text-rose-300 transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+                <span class="hidden sm:inline">다시 시작</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Game Arena -->
+    <main id="main-arena" class="flex-1 min-h-0 w-full max-w-5xl px-2 sm:px-6 py-2 flex flex-col items-center justify-center overflow-hidden">
+        <div id="arena-columns" class="flex items-stretch justify-center gap-2.5 sm:gap-5 w-full max-h-full">
+            
+            <!-- LEFT COLUMN: HOLD + STATS + CALLOUTS -->
+            <div class="w-24 sm:w-44 flex flex-col justify-between min-h-0">
+                <!-- HOLD Box -->
+                <div class="bg-[#13131a]/90 border border-white/10 rounded-xl overflow-hidden shadow-lg shrink-0">
+                    <div class="bg-[#1b1b26] px-2.5 sm:px-3 py-1 border-b border-white/5 flex items-center justify-between">
+                        <span class="text-[10px] sm:text-xs font-extrabold tracking-widest text-slate-300">HOLD</span>
+                        <span class="text-[10px] font-mono-num text-slate-500 hidden sm:inline">[C / SHIFT]</span>
+                    </div>
+                    <div class="p-1.5 sm:p-2 flex items-center justify-center h-14 sm:h-20">
+                        <canvas id="hold-canvas" width="120" height="72" class="max-w-full max-h-full"></canvas>
+                    </div>
+                </div>
+
+                <!-- Combat Callout Zone -->
+                <div id="callout-container" class="my-1 flex-1 min-h-[44px] flex flex-col items-end justify-center text-right pr-1 pointer-events-none overflow-hidden"></div>
+
+                <!-- Live Telemetry Stats -->
+                <div class="bg-[#13131a]/90 border border-white/10 rounded-xl p-2 sm:p-3 flex flex-col gap-1.5 sm:gap-2 shadow-lg shrink-0">
+                    <div>
+                        <div id="stat-primary-label" class="text-[10px] sm:text-xs font-bold tracking-wider text-violet-400 uppercase">남은 라인</div>
+                        <div id="stat-primary-value" class="text-lg sm:text-2xl font-black font-mono-num text-white leading-tight">40</div>
+                    </div>
+
+                    <div class="h-px bg-white/5"></div>
+
+                    <div>
+                        <div id="stat-time-label" class="text-[10px] sm:text-xs font-bold tracking-wider text-slate-400 uppercase">TIME</div>
+                        <div id="stat-time" class="text-sm sm:text-lg font-extrabold font-mono-num text-slate-100 leading-tight">0:00.00</div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                        <div>
+                            <div class="text-[9px] sm:text-[10px] font-bold tracking-wider text-slate-400">PPS</div>
+                            <div id="stat-pps" class="text-xs sm:text-sm font-bold font-mono-num text-cyan-400">0.00</div>
+                        </div>
+                        <div>
+                            <div class="text-[9px] sm:text-[10px] font-bold tracking-wider text-slate-400">PIECES</div>
+                            <div id="stat-pieces" class="text-xs sm:text-sm font-bold font-mono-num text-slate-200">0</div>
+                        </div>
+                    </div>
+
+                    <div id="stat-score-block">
+                        <div class="text-[9px] sm:text-[10px] font-bold tracking-wider text-slate-400">SCORE</div>
+                        <div id="stat-score" class="text-xs sm:text-sm font-bold font-mono-num text-amber-300">0</div>
+                    </div>
+
+                    <div class="pt-1 border-t border-white/5">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[9px] sm:text-[10px] font-bold tracking-wider text-slate-500">PERSONAL BEST</span>
+                            <span id="cloud-sync-dot" title="클라우드 동기화 상태" class="w-1.5 h-1.5 rounded-full bg-slate-600"></span>
+                        </div>
+                        <div id="stat-best" class="text-[11px] sm:text-xs font-bold font-mono-num text-emerald-400">--</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CENTER COLUMN: MAIN PLAYFIELD -->
+            <div class="relative flex flex-col items-center justify-center shrink-0">
+                <div id="board-wrapper" class="relative rounded-xl overflow-hidden bg-[#0a0a0e] border-2 border-white/15">
+                    <canvas id="board-canvas"></canvas>
+
+                    <!-- Countdown Overlay -->
+                    <div id="countdown-overlay" class="hidden absolute inset-0 bg-[#0a0a0e]/70 backdrop-blur-[2px] flex flex-col items-center justify-center z-10 pointer-events-none">
+                        <div id="countdown-text" class="text-6xl sm:text-7xl font-black tracking-tighter text-white drop-shadow-[0_0_25px_rgba(124,77,255,0.9)]">3</div>
+                        <div id="countdown-sub" class="text-xs font-bold tracking-widest text-violet-300 mt-2 uppercase">GET READY</div>
+                    </div>
+
+                    <!-- Pause Overlay -->
+                    <div id="pause-overlay" class="hidden absolute inset-0 bg-[#09090e]/95 backdrop-blur-xl flex flex-col items-center justify-center p-5 text-center z-20">
+                        <div class="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 mb-3 shadow-lg shadow-amber-500/10">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M10 9v6m4-6v6"/>
+                            </svg>
+                        </div>
+                        <h2 class="text-2xl sm:text-3xl font-black tracking-wider text-white mb-1">PAUSED</h2>
+                        <p class="text-xs text-slate-400 mb-5">일시정지 상태 (보드 가림 활성화)</p>
+
+                        <div class="w-full max-w-[220px] flex flex-col gap-2.5">
+                            <button id="btn-resume" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-extrabold text-xs sm:text-sm tracking-wide shadow-lg shadow-violet-600/30 transition-all active:scale-95">
+                                계속하기 (ESC / P)
+                            </button>
+                            <button id="btn-pause-restart" class="w-full py-2.5 rounded-xl bg-[#191924] hover:bg-[#232333] border border-white/10 text-slate-200 font-bold text-xs sm:text-sm transition-colors">
+                                다시 시작 (R)
+                            </button>
+                            <button id="btn-pause-settings" class="w-full py-2.5 rounded-xl bg-[#191924] hover:bg-[#232333] border border-white/10 text-violet-300 font-bold text-xs sm:text-sm transition-colors">
+                                조작 설정
+                            </button>
+                            <button id="btn-pause-menu" class="w-full py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 text-rose-300 font-bold text-xs sm:text-sm transition-colors">
+                                모드 선택
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Mode Select / Main Menu Overlay -->
+                    <div id="menu-overlay" class="absolute inset-0 bg-[#0a0a10]/94 backdrop-blur-md flex flex-col items-center justify-center p-5 text-center z-20">
+                        <div class="text-[11px] font-extrabold tracking-widest text-violet-400 uppercase mb-1">SELECT MODE TO START</div>
+                        <h2 class="text-2xl sm:text-3xl font-black tracking-tight text-white mb-4">TETRIS</h2>
+                        <div class="w-full max-w-[230px] flex flex-col gap-2.5">
+                            <button data-select-mode="40L" class="menu-mode-btn w-full p-3 rounded-xl bg-[#161622] hover:bg-violet-600/25 border border-white/10 hover:border-violet-500/50 text-left transition-all group">
+                                <div class="text-sm font-black text-white group-hover:text-violet-300">40 LINES</div>
+                                <div class="text-[11px] text-slate-400">40줄을 가장 빠르게 클리어</div>
+                            </button>
+                            <button data-select-mode="BLITZ" class="menu-mode-btn w-full p-3 rounded-xl bg-[#161622] hover:bg-amber-500/20 border border-white/10 hover:border-amber-500/50 text-left transition-all group">
+                                <div class="text-sm font-black text-white group-hover:text-amber-300">BLITZ</div>
+                                <div class="text-[11px] text-slate-400">2분 동안 최고 점수 도전</div>
+                            </button>
+                            <button data-select-mode="ZEN" class="menu-mode-btn w-full p-3 rounded-xl bg-[#161622] hover:bg-emerald-500/20 border border-white/10 hover:border-emerald-500/50 text-left transition-all group">
+                                <div class="text-sm font-black text-white group-hover:text-emerald-300">ZEN</div>
+                                <div class="text-[11px] text-slate-400">게임 오버 없는 자유 연습</div>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Zen Mode Level Control Overlay Pill -->
+                    <div id="zen-controls" class="hidden absolute top-2 left-2 right-2 flex items-center justify-between gap-1 bg-[#13131a]/90 backdrop-blur-md px-2.5 py-1.5 rounded-lg border border-white/10 text-[11px] z-10">
+                        <div class="flex items-center gap-1">
+                            <span class="font-extrabold text-violet-300">ZEN</span>
+                            <button id="zen-auto-btn" title="10줄마다 중력 속도 자동 증가" class="px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/20 text-[10px] font-bold text-slate-300 transition-colors">
+                                가속 OFF
+                            </button>
+                        </div>
+                        <div class="flex items-center gap-1">
+                            <span class="text-slate-400 hidden sm:inline">Lv.</span>
+                            <button id="zen-lv-down" class="w-5 h-5 rounded bg-white/10 hover:bg-white/20 font-bold text-white">-</button>
+                            <span id="zen-lv-val" class="font-mono-num font-bold text-white w-4 text-center">1</span>
+                            <button id="zen-lv-up" class="w-5 h-5 rounded bg-white/10 hover:bg-white/20 font-bold text-white">+</button>
+                        </div>
+                    </div>
+
+                    <!-- Result Summary Overlay -->
+                    <div id="result-overlay" class="hidden absolute inset-0 bg-[#0b0b10]/92 backdrop-blur-md flex flex-col items-center justify-center p-4 sm:p-6 text-center z-20">
+                        <div id="result-badge" class="hidden mb-2 px-3 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/50 text-amber-300 text-[11px] font-extrabold tracking-widest uppercase">
+                            ★ NEW PERSONAL BEST ★
+                        </div>
+                        <h2 id="result-title" class="text-2xl sm:text-3xl font-black tracking-tight text-white mb-1">40 LINES CLEAR!</h2>
+                        <p id="result-subtitle" class="text-xs text-slate-400 mb-4">스프린트 완주 기록</p>
+
+                        <div class="w-full bg-[#15151f] border border-white/10 rounded-xl p-3 sm:p-4 mb-4 space-y-2.5">
+                            <div class="flex justify-between items-baseline border-b border-white/5 pb-2">
+                                <span id="res-main-label" class="text-xs font-bold text-slate-400">FINAL TIME</span>
+                                <span id="res-main-val" class="text-2xl font-black font-mono-num text-violet-400">0:42.15</span>
+                            </div>
+                            <div class="grid grid-cols-2 gap-y-2 gap-x-3 text-left text-xs">
+                                <div>
+                                    <span class="text-slate-500 block text-[10px] font-bold">PPS (초당 블록)</span>
+                                    <span id="res-pps" class="font-mono-num font-bold text-cyan-400 text-sm">1.85</span>
+                                </div>
+                                <div>
+                                    <span class="text-slate-500 block text-[10px] font-bold">PIECES / LINES</span>
+                                    <span id="res-pieces-lines" class="font-mono-num font-bold text-slate-200 text-sm">102 / 40</span>
+                                </div>
+                                <div>
+                                    <span class="text-slate-500 block text-[10px] font-bold">MAX COMBO</span>
+                                    <span id="res-combo" class="font-mono-num font-bold text-amber-300 text-sm">4</span>
+                                </div>
+                                <div>
+                                    <span class="text-slate-500 block text-[10px] font-bold">QUADS / T-SPINS</span>
+                                    <span id="res-specials" class="font-mono-num font-bold text-fuchsia-400 text-sm">6 / 2</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button id="btn-play-again" class="w-full py-3 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-extrabold text-sm tracking-wide shadow-lg shadow-violet-600/30 transition-all active:scale-95">
+                            다시 시작 (R)
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RIGHT COLUMN: NEXT (5) + CONTROLS GUIDE -->
+            <div class="w-24 sm:w-44 flex flex-col justify-between min-h-0">
+                <div class="bg-[#13131a]/90 border border-white/10 rounded-xl overflow-hidden shadow-lg shrink-0">
+                    <div class="bg-[#1b1b26] px-2.5 sm:px-3 py-1 border-b border-white/5 flex items-center justify-between">
+                        <span class="text-[10px] sm:text-xs font-extrabold tracking-widest text-slate-300">NEXT</span>
+                        <span class="text-[10px] font-mono-num text-violet-400 font-bold">5</span>
+                    </div>
+                    <div class="p-1 sm:p-2 flex items-center justify-center">
+                        <canvas id="next-canvas" width="120" height="270" class="max-w-full h-auto"></canvas>
+                    </div>
+                </div>
+
+                <div id="controls-guide" class="hidden sm:flex flex-col gap-1 bg-[#13131a]/90 border border-white/10 rounded-xl p-2.5 text-[10px] text-slate-400 shadow-lg mt-2 shrink-0">
+                    <div class="text-[10px] font-extrabold tracking-wider text-slate-300">CONTROLS</div>
+                    <div class="flex justify-between"><span>양옆 이동</span><span id="guide-move" class="font-mono-num text-slate-200">← / →</span></div>
+                    <div class="flex justify-between"><span>아래 이동</span><span id="guide-softDrop" class="font-mono-num text-slate-200">↓</span></div>
+                    <div class="flex justify-between"><span>하드 드롭</span><span id="guide-hardDrop" class="font-mono-num text-slate-200">SPACE</span></div>
+                    <div class="flex justify-between"><span>시계 회전</span><span id="guide-rotateCW" class="font-mono-num text-slate-200">↑</span></div>
+                    <div class="flex justify-between"><span>반시계 회전</span><span id="guide-rotateCCW" class="font-mono-num text-slate-200">X / Z</span></div>
+                    <div class="flex justify-between"><span>180° 회전</span><span id="guide-rotate180" class="font-mono-num text-slate-200">A</span></div>
+                    <div class="flex justify-between"><span>홀드</span><span id="guide-hold" class="font-mono-num text-slate-200">C / SHIFT</span></div>
+                    <div class="flex justify-between"><span>일시정지</span><span id="guide-pause" class="font-mono-num text-amber-300">ESC / P</span></div>
+                    <div class="flex justify-between"><span>재시작</span><span id="guide-restart" class="font-mono-num text-slate-200">R</span></div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Mobile Touch Controls -->
+        <div id="mobile-controls" class="sm:hidden w-full max-w-md mt-2 grid grid-cols-5 gap-1.5 px-1 shrink-0">
+            <button data-touch="left" class="touch-btn py-2.5 rounded-xl bg-[#191924] active:bg-violet-600 border border-white/10 font-bold text-base">◀</button>
+            <button data-touch="down" class="touch-btn py-2.5 rounded-xl bg-[#191924] active:bg-violet-600 border border-white/10 font-bold text-base">▼</button>
+            <button data-touch="right" class="touch-btn py-2.5 rounded-xl bg-[#191924] active:bg-violet-600 border border-white/10 font-bold text-base">▶</button>
+            <button data-touch="ccw" class="touch-btn py-2.5 rounded-xl bg-[#191924] active:bg-violet-600 border border-white/10 font-bold text-xs">↺ X/Z</button>
+            <button data-touch="cw" class="touch-btn py-2.5 rounded-xl bg-[#191924] active:bg-violet-600 border border-white/10 font-bold text-xs">↻ ↑</button>
+            <button data-touch="hold" class="touch-btn col-span-2 py-2.5 rounded-xl bg-[#191924] active:bg-amber-600 border border-white/10 font-bold text-xs">HOLD (C)</button>
+            <button data-touch="harddrop" class="touch-btn col-span-3 py-2.5 rounded-xl bg-violet-600/80 active:bg-violet-500 border border-violet-400/30 font-extrabold text-xs tracking-wider">HARD DROP</button>
+        </div>
+    </main>
+
+    <!-- Handling & Keybind Settings Modal -->
+    <div id="settings-modal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-[#15151f] border border-white/15 rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+            <div class="px-5 py-4 bg-[#1c1c28] border-b border-white/10 flex items-center justify-between shrink-0">
+                <div>
+                    <h3 class="text-base font-extrabold text-white">조작 설정 (감도 & 키 변경)</h3>
+                    <p class="text-[11px] text-emerald-400 font-semibold mt-0.5">● 모든 변경사항은 브라우저 및 계정에 자동 저장됩니다</p>
+                </div>
+                <button id="btn-close-settings" class="p-1.5 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Settings Tabs -->
+            <div class="px-5 pt-3 bg-[#181824] border-b border-white/10 flex gap-2 shrink-0">
+                <button id="tab-handling" class="px-3.5 py-2 text-xs font-extrabold border-b-2 border-violet-500 text-white transition-colors">
+                    기본 설정 (볼륨 & 감도)
+                </button>
+                <button id="tab-keybinds" class="px-3.5 py-2 text-xs font-extrabold border-b-2 border-transparent text-slate-400 hover:text-white transition-colors">
+                    키 설정 (KEYBINDS)
+                </button>
+            </div>
+
+            <!-- Panel 1: Handling -->
+            <div id="panel-handling" class="p-5 space-y-5 overflow-y-auto">
+                <!-- Volume Slider -->
+                <div class="pb-4 border-b border-white/10">
+                    <div class="flex justify-between items-center mb-1.5">
+                        <label class="text-xs font-extrabold text-slate-200">효과음 볼륨 (VOLUME)</label>
+                        <span id="val-volume" class="text-xs font-mono-num font-bold text-amber-400 bg-amber-500/15 px-2 py-0.5 rounded">50%</span>
+                    </div>
+                    <input type="range" id="input-volume" min="0" max="100" step="1" value="50" class="w-full">
+                </div>
+
+                <div>
+                    <div class="flex justify-between items-center mb-1.5">
+                        <label class="text-xs font-extrabold text-slate-200">양옆 첫 반응 지연 (DAS)</label>
+                        <span id="val-das" class="text-xs font-mono-num font-bold text-violet-400 bg-violet-500/15 px-2 py-0.5 rounded">167 ms (10.0F)</span>
+                    </div>
+                    <input type="range" id="input-das" min="10" max="300" step="1" value="167" class="w-full">
+                    <p class="text-[11px] text-slate-400 mt-1">좌/우 키를 꾹 눌렀을 때 연속 이동이 시작되기까지의 대기 시간입니다. (낮을수록 즉각 반응)</p>
+                </div>
+
+                <div>
+                    <div class="flex justify-between items-center mb-1.5">
+                        <label class="text-xs font-extrabold text-slate-200">양옆 연속 이동 속도 (ARR)</label>
+                        <span id="val-arr" class="text-xs font-mono-num font-bold text-cyan-400 bg-cyan-500/15 px-2 py-0.5 rounded">10 ms (0.6F)</span>
+                    </div>
+                    <input type="range" id="input-arr" min="0" max="100" step="1" value="10" class="w-full">
+                    <p class="text-[11px] text-slate-400 mt-1">좌/우 연속 이동 시 한 칸씩 움직이는 간격입니다. (0ms = 벽 끝까지 순간이동)</p>
+                </div>
+
+                <div>
+                    <div class="flex justify-between items-center mb-1.5">
+                        <label class="text-xs font-extrabold text-slate-200">아래 이동 감도 (SDF)</label>
+                        <span id="val-sdf" class="text-xs font-mono-num font-bold text-emerald-400 bg-emerald-500/15 px-2 py-0.5 rounded">20x</span>
+                    </div>
+                    <input type="range" id="input-sdf" min="5" max="41" step="1" value="20" class="w-full">
+                    <p class="text-[11px] text-slate-400 mt-1">아래 키를 누를 때 떨어지는 속도입니다. (최대치 41 = ∞ 즉시 바닥으로)</p>
+                </div>
+
+                <div class="bg-[#0e0e15] border border-white/10 rounded-xl p-3">
+                    <div class="flex justify-between items-center mb-1.5">
+                        <span class="text-[10px] font-extrabold tracking-wider text-violet-300">실시간 감도 테스트 (설정된 좌/우 키를 눌러보세요)</span>
+                        <span id="test-pos-label" class="text-[10px] font-mono-num text-slate-400">5 / 10</span>
+                    </div>
+                    <div class="grid grid-cols-10 gap-1 h-5 bg-[#171722] p-1 rounded-lg" id="handling-test-track"></div>
+                </div>
+            </div>
+
+            <!-- Panel 2: Keybinds -->
+            <div id="panel-keybinds" class="hidden p-5 space-y-2 overflow-y-auto">
+                <p class="text-[11px] text-slate-400 mb-3">변경할 동작의 키 버튼을 클릭한 뒤, 원하는 키보드 키를 누르세요. (우측 <span class="text-slate-200 font-bold">+</span> 버튼으로 보조 키 추가 가능)</p>
+                <div id="keybind-list" class="space-y-2"></div>
+            </div>
+
+            <!-- Footer -->
+            <div class="px-5 py-3.5 bg-[#1c1c28] border-t border-white/10 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                <div class="flex items-center gap-1.5">
+                    <button id="btn-reset-settings" class="px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-bold transition-colors">
+                        기본값 초기화
+                    </button>
+                    <button id="btn-export-settings" title="현재 감도/키 설정을 텍스트 코드로 복사" class="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 text-xs font-bold transition-colors">
+                        설정 복사
+                    </button>
+                    <button id="btn-import-settings" title="복사한 설정 코드 붙여넣기" class="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 text-xs font-bold transition-colors">
+                        불러오기
+                    </button>
+                </div>
+                <button id="btn-save-settings" class="px-5 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-extrabold tracking-wide transition-colors">
+                    확인 및 닫기
+                </button>
+            </div>
+
+            <div id="settings-toast" class="hidden px-5 py-2.5 bg-emerald-500/20 border-t border-emerald-500/30 text-emerald-300 text-xs font-bold text-center"></div>
+            <div id="import-box" class="hidden px-5 py-3 bg-[#111118] border-t border-white/10 flex gap-2">
+                <input type="text" id="import-code-input" placeholder="여기에 설정 코드를 붙여넣으세요..." class="flex-1 bg-[#1b1b26] border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-violet-500">
+                <button id="btn-apply-import" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">적용</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Account & Global Leaderboard Modal -->
+    <div id="leaderboard-modal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-[#15151f] border border-white/15 rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+            <div class="px-5 py-4 bg-[#1c1c28] border-b border-white/10 flex items-center justify-between shrink-0">
+                <div>
+                    <h3 class="text-base font-extrabold text-white flex items-center gap-2">
+                        <span>계정 연결 & 실시간 랭킹</span>
+                        <span id="account-status-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">연결 대기중</span>
+                    </h3>
+                    <p class="text-[11px] text-slate-400 mt-0.5">기기 고유 ID에 최고 기록과 조작 설정이 자동 저장됩니다</p>
+                </div>
+                <button id="btn-close-leaderboard" class="p-1.5 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Profile & Nickname Section -->
+            <div class="p-4 bg-[#181824] border-b border-white/10 space-y-3 shrink-0">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div class="flex-1">
+                        <label class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block mb-1">내 닉네임 (랭킹 표시 이름)</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="input-nickname" maxlength="14" placeholder="닉네임 입력..." class="flex-1 bg-[#111118] border border-white/15 rounded-lg px-3 py-1.5 text-xs font-bold text-white outline-none focus:border-violet-500">
+                            <button id="btn-save-nickname" class="px-3.5 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold transition-colors shrink-0">
+                                닉네임 저장
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex items-center justify-between text-[11px] text-slate-400 bg-[#111118] px-3 py-2 rounded-lg border border-white/5">
+                    <span>내 기기 고유 연동 코드:</span>
+                    <div class="flex items-center gap-1.5">
+                        <span id="display-user-id" class="font-mono-num text-xs font-extrabold text-emerald-300 select-all">생성 중...</span>
+                        <button id="btn-copy-sync-id" class="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-[10px] font-bold text-white transition-colors">복사</button>
+                    </div>
+                </div>
+                <!-- Link Another Device Code -->
+                <div>
+                    <label class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block mb-1">다른 기기 계정 불러오기 (연동 코드 입력)</label>
+                    <div class="flex gap-2">
+                        <input type="text" id="input-link-sync-id" maxlength="16" placeholder="예: TR-8A4F2C" class="flex-1 bg-[#111118] border border-white/15 rounded-lg px-3 py-1.5 text-xs font-mono-num font-bold text-white uppercase outline-none focus:border-emerald-500">
+                        <button id="btn-link-sync-id" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors shrink-0">
+                            연동하기
+                        </button>
+                    </div>
+                    <p id="link-status-msg" class="hidden text-[11px] font-bold mt-1.5"></p>
+                </div>
+                <!-- My Cloud Records Summary -->
+                <div class="grid grid-cols-3 gap-2 text-center">
+                    <div class="bg-[#111118] p-2 rounded-lg border border-white/5">
+                        <div class="text-[10px] font-bold text-violet-400">40 LINES</div>
+                        <div id="my-cloud-40L" class="text-xs font-black font-mono-num text-white mt-0.5">--</div>
+                    </div>
+                    <div class="bg-[#111118] p-2 rounded-lg border border-white/5">
+                        <div class="text-[10px] font-bold text-amber-400">BLITZ</div>
+                        <div id="my-cloud-BLITZ" class="text-xs font-black font-mono-num text-white mt-0.5">--</div>
+                    </div>
+                    <div class="bg-[#111118] p-2 rounded-lg border border-white/5">
+                        <div class="text-[10px] font-bold text-emerald-400">ZEN</div>
+                        <div id="my-cloud-ZEN" class="text-xs font-black font-mono-num text-white mt-0.5">--</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Leaderboard Mode Tabs -->
+            <div class="px-5 pt-2.5 bg-[#15151f] border-b border-white/10 flex gap-2 shrink-0">
+                <button data-lb-mode="40L" class="lb-tab-btn px-3 py-1.5 text-xs font-extrabold border-b-2 border-violet-500 text-white">40 LINES TOP</button>
+                <button data-lb-mode="BLITZ" class="lb-tab-btn px-3 py-1.5 text-xs font-extrabold border-b-2 border-transparent text-slate-400 hover:text-white">BLITZ TOP</button>
+                <button data-lb-mode="ZEN" class="lb-tab-btn px-3 py-1.5 text-xs font-extrabold border-b-2 border-transparent text-slate-400 hover:text-white">ZEN TOP</button>
+            </div>
+
+            <!-- Leaderboard List -->
+            <div id="leaderboard-list" class="p-4 space-y-2 overflow-y-auto flex-1 min-h-[180px]">
+                <div class="text-center text-xs text-slate-500 py-8">Firebase 연결 시 실시간 랭킹이 표시됩니다.</div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        /**
+         * ============================================================================
+         * [사용자 Firebase 연동 설정 영역]
+         * 본인의 Firebase 콘솔 -> 프로젝트 설정 -> 웹 앱(firebaseConfig) 값을 아래에 붙여넣으세요.
+         * (비워두면 기본 내장 환경 설정을 자동으로 사용합니다.)
+         * ============================================================================
+         */
+        const USER_FIREBASE_CONFIG = {
+            apiKey: "AIzaSyDaA0PQtl4F4RPSrN_nb55cwnXi-mZYiEA",
+            authDomain: "rule-b2d99.firebaseapp.com",
+            projectId: "rule-b2d99",
+            storageBucket: "rule-b2d99.firebasestorage.app",
+            messagingSenderId: "306539027142",
+            appId: "1:306539027142:web:aca83565cd998dac0e15c7"
+        };
+
+        /**
+         * ============================================================================
+         * TETRIS SOLO EDITION - ENGINE & ARCHITECTURE
+         * ============================================================================
+         */
+
+        const COLS = 10;
+        const VISIBLE_ROWS = 20;
+        const BUFFER_ROWS = 4;
+        const TOTAL_ROWS = VISIBLE_ROWS + BUFFER_ROWS;
+        const LOCK_DELAY_MS = 500;
+        const MAX_LOCK_RESETS = 15;
+
+        const COLORS = {
+            I: { fill: '#00e5ff', border: '#84ffff', glow: 'rgba(0, 229, 255, 0.35)' },
+            J: { fill: '#2979ff', border: '#82b1ff', glow: 'rgba(41, 121, 255, 0.35)' },
+            L: { fill: '#ff9100', border: '#ffd180', glow: 'rgba(255, 145, 0, 0.35)' },
+            O: { fill: '#ffd600', border: '#ffff8d', glow: 'rgba(255, 214, 0, 0.35)' },
+            S: { fill: '#00e676', border: '#b9f6ca', glow: 'rgba(0, 230, 118, 0.35)' },
+            T: { fill: '#d500f9', border: '#ea80fc', glow: 'rgba(213, 0, 249, 0.35)' },
+            Z: { fill: '#ff1744', border: '#ff8a80', glow: 'rgba(255, 23, 68, 0.35)' }
+        };
+
+        const SHAPES = {
+            I: [
+                [[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]],
+                [[0,0,1,0],[0,0,1,0],[0,0,1,0],[0,0,1,0]],
+                [[0,0,0,0],[0,0,0,0],[1,1,1,1],[0,0,0,0]],
+                [[0,1,0,0],[0,1,0,0],[0,1,0,0],[0,1,0,0]]
+            ],
+            J: [
+                [[1,0,0],[1,1,1],[0,0,0]],
+                [[0,1,1],[0,1,0],[0,1,0]],
+                [[0,0,0],[1,1,1],[0,0,1]],
+                [[0,1,0],[0,1,0],[1,1,0]]
+            ],
+            L: [
+                [[0,0,1],[1,1,1],[0,0,0]],
+                [[0,1,0],[0,1,0],[0,1,1]],
+                [[0,0,0],[1,1,1],[1,0,0]],
+                [[1,1,0],[0,1,0],[0,1,0]]
+            ],
+            O: [
+                [[0,1,1,0],[0,1,1,0],[0,0,0,0]],
+                [[0,1,1,0],[0,1,1,0],[0,0,0,0]],
+                [[0,1,1,0],[0,1,1,0],[0,0,0,0]],
+                [[0,1,1,0],[0,1,1,0],[0,0,0,0]]
+            ],
+            S: [
+                [[0,1,1],[1,1,0],[0,0,0]],
+                [[0,1,0],[0,1,1],[0,0,1]],
+                [[0,0,0],[0,1,1],[1,1,0]],
+                [[1,0,0],[1,1,0],[0,1,0]]
+            ],
+            T: [
+                [[0,1,0],[1,1,1],[0,0,0]],
+                [[0,1,0],[0,1,1],[0,1,0]],
+                [[0,0,0],[1,1,1],[0,1,0]],
+                [[0,1,0],[1,1,0],[0,1,0]]
+            ],
+            Z: [
+                [[1,1,0],[0,1,1],[0,0,0]],
+                [[0,0,1],[0,1,1],[0,1,0]],
+                [[0,0,0],[1,1,0],[0,1,1]],
+                [[0,1,0],[1,1,0],[1,0,0]]
+            ]
+        };
+
+        const JLSTZ_KICKS = {
+            '0->1': [[0,0],[-1,0],[-1,-1],[0,2],[-1,2]],
+            '1->0': [[0,0],[1,0],[1,1],[0,-2],[1,-2]],
+            '1->2': [[0,0],[1,0],[1,1],[0,-2],[1,-2]],
+            '2->1': [[0,0],[-1,0],[-1,-1],[0,2],[-1,2]],
+            '2->3': [[0,0],[1,0],[1,-1],[0,2],[1,2]],
+            '3->2': [[0,0],[-1,0],[-1,1],[0,-2],[-1,-2]],
+            '3->0': [[0,0],[-1,0],[-1,1],[0,-2],[-1,-2]],
+            '0->3': [[0,0],[1,0],[1,-1],[0,2],[1,2]],
+            '0->2': [[0,0],[0,-1],[1,-1],[-1,-1],[1,0],[-1,0]],
+            '2->0': [[0,0],[0,1],[-1,1],[1,1],[-1,0],[1,0]],
+            '1->3': [[0,0],[1,0],[1,-2],[1,-1],[0,-2],[0,-1]],
+            '3->1': [[0,0],[-1,0],[-1,-2],[-1,-1],[0,-2],[0,-1]]
+        };
+
+        const I_KICKS = {
+            '0->1': [[0,0],[-2,0],[1,0],[-2,1],[1,-2]],
+            '1->0': [[0,0],[2,0],[-1,0],[2,-1],[-1,2]],
+            '1->2': [[0,0],[-1,0],[2,0],[-1,-2],[2,1]],
+            '2->1': [[0,0],[1,0],[-2,0],[1,2],[-2,-1]],
+            '2->3': [[0,0],[2,0],[-1,0],[2,-1],[-1,2]],
+            '3->2': [[0,0],[-2,0],[1,0],[-2,1],[1,-2]],
+            '3->0': [[0,0],[1,0],[-2,0],[1,2],[-2,-1]],
+            '0->3': [[0,0],[-1,0],[2,0],[-1,-2],[2,1]],
+            '0->2': [[0,0],[0,-1]],
+            '2->0': [[0,0],[0,1]],
+            '1->3': [[0,0],[1,0]],
+            '3->1': [[0,0],[-1,0]]
+        };
+
+        const DEFAULT_HANDLING = {
+            das: 167,
+            arr: 10,
+            sdf: 20
+        };
+
+        const DEFAULT_KEYBINDS = {
+            moveLeft:  ['ArrowLeft'],
+            moveRight: ['ArrowRight'],
+            softDrop:  ['ArrowDown'],
+            hardDrop:  ['Space'],
+            rotateCW:  ['ArrowUp'],
+            rotateCCW: ['KeyX', 'KeyZ', 'ControlLeft', 'ControlRight'],
+            rotate180: ['KeyA'],
+            hold:      ['KeyC', 'ShiftLeft', 'ShiftRight'],
+            pause:     ['Escape', 'KeyP'],
+            restart:   ['KeyR']
+        };
+
+        const KEYBIND_LABELS = {
+            moveLeft:  '왼쪽 이동',
+            moveRight: '오른쪽 이동',
+            softDrop:  '아래 이동 (소프트 드롭)',
+            hardDrop:  '하드 드롭 (즉시 낙하)',
+            rotateCW:  '시계 방향 회전',
+            rotateCCW: '반시계 방향 회전',
+            rotate180: '180° 회전',
+            hold:      '홀드 (블록 보관)',
+            pause:     '일시정지 / 재개',
+            restart:   '빠른 재시작'
+        };
+
+        // Procedural Web Audio Synthesizer
+        class SoundEngine {
+            constructor() {
+                this.enabled = true;
+                this.ctx = null;
+                this.bgmPlaying = false;
+                this.noteIdx = 0; // 안전을 위해 속성 유지
+
+                // 볼륨 초기값 0.5 (50%)
+                const savedVol = localStorage.getItem('tetrio_solo_volume_v1');
+                this.globalVolume = savedVol !== null ? parseFloat(savedVol) : 0.5;
+            }
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+            
+            playTone(freq, type, duration, vol = 0.2, slideTo = null) {
+                if (!this.enabled || this.globalVolume <= 0) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, now);
+                if (slideTo) {
+                    osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+                }
+
+                const finalVol = vol * this.globalVolume;
+                gain.gain.setValueAtTime(finalVol, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + duration);
+            }
+
+            // 하드 드롭 등의 타격감을 위한 백색 잡음(White Noise) 생성기
+            playNoise(duration, vol = 0.2) {
+                if (!this.enabled || this.globalVolume <= 0) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const bufferSize = this.ctx.sampleRate * duration;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = Math.random() * 2 - 1;
+                }
+
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+
+                // 노이즈를 날카롭게 다듬는 하이패스 필터
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'highpass';
+                filter.frequency.value = 1200;
+
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(vol * this.globalVolume, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + duration);
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                noise.start(now);
+            }
+            
+            setVolume(val) {
+                this.globalVolume = val;
+                localStorage.setItem('tetrio_solo_volume_v1', val);
+            }
+
+            // Tetr.io 스타일의 깔끔하고 현대적인 효과음 세트
+            move()     { this.playTone(600, 'sine', 0.02, 0.1, 300); } // 짧고 가벼운 틱
+            rotate()   { this.playTone(900, 'sine', 0.02, 0.12, 500); } // 이동보다 살짝 높은 틱
+            softDrop() { this.playTone(300, 'sine', 0.015, 0.05); } // 부드럽고 조용한 다다닥
+            
+            hardDrop() { 
+                // 묵직한 베이스 킥(저음) + 날카로운 스맥(노이즈) 조합으로 테트리오 특유의 타격감 재현
+                this.playTone(150, 'sine', 0.1, 0.35, 30); 
+                this.playNoise(0.08, 0.25);
+            }
+            
+            hold()     { this.playTone(500, 'sine', 0.08, 0.15, 800); } // 휙 올라가는 소리
+            lock()     { this.playTone(200, 'triangle', 0.06, 0.15, 80); } // 묵직하게 고정되는 툭! 소리
+
+            clear(lines, isTSpin, combo) {
+                // 콤보가 쌓일수록 펜타토닉 스케일을 따라 음정이 영롱하게 올라감
+                const scale = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66, 1318.51, 1567.98, 1760.00];
+                const cIdx = Math.max(0, Math.min(combo, scale.length - 1));
+                const baseFreq = scale[cIdx];
+
+                if (lines >= 4 || isTSpin) {
+                    // 테트리스 / T-스핀: 화려한 메이저 화음(Chord)과 임팩트 노이즈
+                    this.playTone(baseFreq, 'sine', 0.4, 0.4);
+                    this.playTone(baseFreq * 1.25, 'sine', 0.4, 0.3); // 3도음
+                    this.playTone(baseFreq * 1.5, 'sine', 0.4, 0.3);  // 5도음
+                    this.playTone(baseFreq * 2, 'sine', 0.4, 0.2);    // 옥타브
+                    this.playNoise(0.15, 0.15); // 약간의 폭발음 이펙트
+                } else {
+                    // 일반 줄 삭제: 맑고 영롱한 신스 벨(Synth Bell) 소리
+                    this.playTone(baseFreq, 'sine', 0.3, 0.3);
+                    this.playTone(baseFreq * 2, 'sine', 0.2, 0.15); // 맑은 배음 추가
+                }
+            }
+            
+            countdown(go = false) {
+                if (go) {
+                    this.playTone(880, 'sine', 0.4, 0.3);
+                    this.playTone(1760, 'sine', 0.2, 0.2); // 맑고 높은 삐-익!
+                } else {
+                    this.playTone(440, 'sine', 0.15, 0.2); // 짧은 삑!
+                }
+            }
+            
+            win() {
+                // 클리어 시 부드럽고 세련된 승리 아르페지오
+                [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+                    setTimeout(() => {
+                        this.playTone(f, 'sine', 0.4, 0.3);
+                        this.playTone(f * 2, 'sine', 0.3, 0.1);
+                    }, i * 80);
+                });
+            }
+            
+            gameover() {
+                // 부드럽게 에너지가 꺼지며 추락하는 소리
+                this.playTone(300, 'sine', 0.6, 0.3, 40);
+                setTimeout(() => this.playTone(250, 'triangle', 0.5, 0.3, 30), 100);
+            }
+            
+            startBGM() {
+                // 배경음악(BGM) 비활성화 유지
+            }
+            stopBGM() {
+                // 배경음악(BGM) 비활성화 유지
+            }
+        }
+
+        const sfx = new SoundEngine();
+
+        // Load Saved Settings & Records
+        function loadJSON(key, fallback) {
+            try {
+                const raw = localStorage.getItem(key);
+                return raw ? Object.assign({}, fallback, JSON.parse(raw)) : Object.assign({}, fallback);
+            } catch (e) {
+                return Object.assign({}, fallback);
+            }
+        }
+
+        const savedKeybinds = (() => {
+            try {
+                const raw = localStorage.getItem('tetrio_solo_keybinds_v1');
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    const merged = {};
+                    Object.keys(DEFAULT_KEYBINDS).forEach((k) => {
+                        merged[k] = Array.isArray(parsed[k]) ? parsed[k].slice() : DEFAULT_KEYBINDS[k].slice();
+                    });
+                    return merged;
+                }
+            } catch (e) {}
+            const copy = {};
+            Object.keys(DEFAULT_KEYBINDS).forEach((k) => {
+                copy[k] = DEFAULT_KEYBINDS[k].slice();
+            });
+            return copy;
+        })();
+
+        // Cloud & Sync Profile State
+        const cloud = {
+            ready: false,
+            auth: null,
+            db: null,
+            user: null,
+            appId: typeof __app_id !== 'undefined' ? __app_id : 'tetris-solo-default',
+            syncId: localStorage.getItem('tetris_sync_id_v1') || '',
+            nickname: localStorage.getItem('tetris_nickname_v1') || 'Player',
+            leaderboardData: [],
+            activeLbTab: '40L'
+        };
+
+        // Main Game State
+        const state = {
+            mode: '40L',          // '40L' | 'BLITZ' | 'ZEN'
+            status: 'MENU',       // 'MENU' | 'COUNTDOWN' | 'PLAYING' | 'PAUSED' | 'FINISHED' | 'GAMEOVER'
+            pausedFrom: null,
+            board: createEmptyBoard(),
+            bag: [],
+            nextQueue: [],
+            holdPiece: null,
+            canHold: true,
+            active: null,         // { type, rot, x, y }
+            lastMoveWasRotation: false,
+            lastKickIndex: 0,
+
+            // Timing & Gravity
+            elapsedMs: 0,
+            countdownMs: 0,
+            gravityAccum: 0,
+            lockTimerMs: 0,
+            lockResets: 0,
+            lowestY: 0,
+
+            // Metrics
+            lines: 0,
+            pieces: 0,
+            score: 0,
+            level: 1,
+            zenLevel: 1,
+            zenAutoGravity: localStorage.getItem('tetrio_solo_zen_auto_v1') === '1',
+            combo: -1,
+            maxCombo: 0,
+            b2b: -1,
+            quads: 0,
+            tspins: 0,
+
+            // Handling & Keybinds
+            handling: loadJSON('tetrio_solo_handling_v1', DEFAULT_HANDLING),
+            keybinds: savedKeybinds,
+            bests: loadJSON('tetrio_solo_bests_v1', { '40L': null, 'BLITZ': 0, 'ZEN': 0 }),
+
+            // DAS / ARR / SDF Input Tracking
+            input: {
+                left: false,
+                right: false,
+                down: false,
+                lastDir: 0,
+                dasTimer: 0,
+                arrTimer: 0,
+                sdfAccum: 0
+            },
+
+            // Live Test Strip inside Settings Modal
+            testStripPos: 4,
+            rebindingAction: null,
+            rebindingIndex: 0,
+
+            // Visual Effects
+            particles: [],
+            lineFlashRows: [],
+            lineFlashTimer: 0,
+            cellSize: 30
+        };
+
+        // DOM References
+        const boardCanvas = document.getElementById('board-canvas');
+        const boardCtx = boardCanvas.getContext('2d');
+        const holdCanvas = document.getElementById('hold-canvas');
+        const holdCtx = holdCanvas.getContext('2d');
+        const nextCanvas = document.getElementById('next-canvas');
+        const nextCtx = nextCanvas.getContext('2d');
+        const boardWrapper = document.getElementById('board-wrapper');
+
+        function createEmptyBoard() {
+            const grid = [];
+            for (let r = 0; r < TOTAL_ROWS; r++) {
+                grid.push(new Array(COLS).fill(null));
+            }
+            return grid;
+        }
+
+        function refillBag() {
+            const types = ['I', 'J', 'L', 'O', 'S', 'T', 'Z'];
+            for (let i = types.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                const tmp = types[i];
+                types[i] = types[j];
+                types[j] = tmp;
+            }
+            for (let i = 0; i < types.length; i++) {
+                state.bag.push(types[i]);
+            }
+        }
+
+        function popNextType() {
+            while (state.nextQueue.length < 7) {
+                if (state.bag.length === 0) refillBag();
+                state.nextQueue.push(state.bag.shift());
+            }
+            const next = state.nextQueue.shift();
+            if (state.bag.length === 0) refillBag();
+            state.nextQueue.push(state.bag.shift());
+            return next;
+        }
+
+        function isValidPosition(type, rot, x, y) {
+            const matrix = SHAPES[type][rot];
+            for (let r = 0; r < matrix.length; r++) {
+                for (let c = 0; c < matrix[r].length; c++) {
+                    if (!matrix[r][c]) continue;
+                    const bx = x + c;
+                    const by = y + r;
+                    if (bx < 0 || bx >= COLS || by >= TOTAL_ROWS) return false;
+                    if (by >= 0 && state.board[by][bx] !== null) return false;
+                }
+            }
+            return true;
+        }
+
+        function spawnPiece(typeOverride = null) {
+            const type = typeOverride || popNextType();
+            const spawnX = type === 'O' ? 3 : (type === 'I' ? 3 : 3);
+            const spawnY = BUFFER_ROWS - 2;
+            state.active = {
+                type,
+                rot: 0,
+                x: spawnX,
+                y: spawnY
+            };
+            state.lockTimerMs = 0;
+            state.lockResets = 0;
+            state.lowestY = spawnY;
+            state.lastMoveWasRotation = false;
+            state.lastKickIndex = 0;
+
+            if (!isValidPosition(type, 0, spawnX, spawnY)) {
+                if (isValidPosition(type, 0, spawnX, spawnY - 1)) {
+                    state.active.y = spawnY - 1;
+                    state.lowestY = spawnY - 1;
+                } else {
+                    handleTopOut();
+                }
+            }
+            renderNext();
+        }
+
+        function handleTopOut() {
+            sfx.stopBGM();
+            if (state.mode === 'ZEN') {
+                state.board = createEmptyBoard();
+                showCallout('BOARD RESET', 'text-emerald-300');
+                spawnPiece(state.active ? state.active.type : null);
+                return;
+            }
+            state.status = 'GAMEOVER';
+            sfx.gameover();
+            showResultScreen(false);
+        }
+
+        function getGhostY() {
+            if (!state.active) return 0;
+            let gy = state.active.y;
+            while (isValidPosition(state.active.type, state.active.rot, state.active.x, gy + 1)) {
+                gy++;
+            }
+            return gy;
+        }
+
+        function resetLockIfGrounded() {
+            if (!state.active) return;
+            if (state.active.y > state.lowestY) {
+                state.lowestY = state.active.y;
+                state.lockResets = 0;
+                state.lockTimerMs = 0;
+            } else if (state.lockResets < MAX_LOCK_RESETS) {
+                state.lockTimerMs = 0;
+                state.lockResets++;
+            }
+        }
+
+        function tryMove(dx, dy, isSoftDrop = false) {
+            if (!state.active || state.status !== 'PLAYING') return false;
+            const nx = state.active.x + dx;
+            const ny = state.active.y + dy;
+            if (isValidPosition(state.active.type, state.active.rot, nx, ny)) {
+                state.active.x = nx;
+                state.active.y = ny;
+                state.lastMoveWasRotation = false;
+                if (dx !== 0) {
+                    resetLockIfGrounded();
+                    sfx.move();
+                }
+                if (dy > 0) {
+                    if (state.active.y > state.lowestY) {
+                        state.lowestY = state.active.y;
+                        state.lockResets = 0;
+                        state.lockTimerMs = 0;
+                    }
+                    if (isSoftDrop) {
+                        state.score += 1;
+                        sfx.softDrop();
+                    }
+                }
+                return true;
+            }
+            return false;
+        }
+
+        function tryRotate(dir) {
+            if (!state.active || state.status !== 'PLAYING') return false;
+            const p = state.active;
+            if (p.type === 'O') {
+                p.rot = (p.rot + dir + 4) % 4;
+                sfx.rotate();
+                return true;
+            }
+            const oldRot = p.rot;
+            const newRot = (oldRot + dir + 4) % 4;
+            const key = `${oldRot}->${newRot}`;
+            const kicks = (p.type === 'I' ? I_KICKS[key] : JLSTZ_KICKS[key]) || [[0, 0]];
+
+            for (let i = 0; i < kicks.length; i++) {
+                const kx = kicks[i][0];
+                const ky = kicks[i][1];
+                if (isValidPosition(p.type, newRot, p.x + kx, p.y - ky)) {
+                    p.x += kx;
+                    p.y -= ky;
+                    p.rot = newRot;
+                    state.lastMoveWasRotation = true;
+                    state.lastKickIndex = i;
+                    resetLockIfGrounded();
+                    sfx.rotate();
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function hardDrop() {
+            if (!state.active || state.status !== 'PLAYING') return;
+            const startY = state.active.y;
+            const dropY = getGhostY();
+            const dist = dropY - startY;
+            state.active.y = dropY;
+            if (dist > 0) {
+                state.score += dist * 2;
+                state.lastMoveWasRotation = false;
+            }
+            sfx.hardDrop();
+            triggerBoardShake();
+            lockActivePiece();
+        }
+
+        function holdCurrentPiece() {
+            if (!state.active || !state.canHold || state.status !== 'PLAYING') return;
+            const currentType = state.active.type;
+            sfx.hold();
+            if (state.holdPiece === null) {
+                state.holdPiece = currentType;
+                spawnPiece();
+            } else {
+                const swapType = state.holdPiece;
+                state.holdPiece = currentType;
+                spawnPiece(swapType);
+            }
+            state.canHold = false;
+            renderHold();
+        }
+
+        function detectTSpin() {
+            const p = state.active;
+            if (!p || p.type !== 'T' || !state.lastMoveWasRotation) return 'NONE';
+
+            const cx = p.x + 1;
+            const cy = p.y + 1;
+            const corners = [
+                [cx - 1, cy - 1],
+                [cx + 1, cy - 1],
+                [cx - 1, cy + 1],
+                [cx + 1, cy + 1]
+            ];
+            let occupied = 0;
+            const cornerOcc = corners.map(([x, y]) => {
+                const blocked = x < 0 || x >= COLS || y >= TOTAL_ROWS || (y >= 0 && state.board[y][x] !== null);
+                if (blocked) occupied++;
+                return blocked;
+            });
+
+            if (occupied < 3) return 'NONE';
+
+            const frontMap = {
+                0: [0, 1],
+                1: [1, 3],
+                2: [2, 3],
+                3: [0, 2]
+            };
+            const [f1, f2] = frontMap[p.rot];
+            if ((cornerOcc[f1] && cornerOcc[f2]) || state.lastKickIndex === 4) {
+                return 'TSPIN';
+            }
+            return 'MINI';
+        }
+
+        function lockActivePiece() {
+            const p = state.active;
+            if (!p) return;
+
+            const tSpinType = detectTSpin();
+            const matrix = SHAPES[p.type][p.rot];
+            let aboveVisible = true;
+
+            for (let r = 0; r < matrix.length; r++) {
+                for (let c = 0; c < matrix[r].length; c++) {
+                    if (!matrix[r][c]) continue;
+                    const bx = p.x + c;
+                    const by = p.y + r;
+                    if (by >= 0 && by < TOTAL_ROWS && bx >= 0 && bx < COLS) {
+                        state.board[by][bx] = p.type;
+                        if (by >= BUFFER_ROWS) aboveVisible = false;
+                    }
+                }
+            }
+
+            state.pieces++;
+            state.canHold = true;
+            renderHold();
+
+            if (aboveVisible) {
+                handleTopOut();
+                return;
+            }
+
+            // Check Completed Lines
+            const clearedRows = [];
+            for (let r = 0; r < TOTAL_ROWS; r++) {
+                if (state.board[r].every((cell) => cell !== null)) {
+                    clearedRows.push(r);
+                }
+            }
+
+            const linesCleared = clearedRows.length;
+            if (linesCleared > 0) {
+                state.lineFlashRows = clearedRows.slice();
+                state.lineFlashTimer = 140;
+                spawnLineParticles(clearedRows);
+
+                for (let i = clearedRows.length - 1; i >= 0; i--) {
+                    state.board.splice(clearedRows[i], 1);
+                }
+                for (let i = 0; i < linesCleared; i++) {
+                    state.board.unshift(new Array(COLS).fill(null));
+                }
+
+                state.lines += linesCleared;
+                state.combo++;
+                if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+
+                const isDifficult = linesCleared === 4 || tSpinType !== 'NONE';
+                if (isDifficult) {
+                    state.b2b++;
+                } else {
+                    state.b2b = -1;
+                }
+
+                if (linesCleared === 4) state.quads++;
+                if (tSpinType !== 'NONE') state.tspins++;
+
+                // Score Calculation
+                let basePts = 0;
+                let label = '';
+                let colorClass = 'text-white';
+
+                if (tSpinType === 'TSPIN') {
+                    basePts = [400, 800, 1200, 1600][linesCleared] || 1600;
+                    const names = ['', 'T-SPIN SINGLE', 'T-SPIN DOUBLE', 'T-SPIN TRIPLE'];
+                    label = names[linesCleared] || 'T-SPIN';
+                    colorClass = 'text-fuchsia-400';
+                } else if (tSpinType === 'MINI') {
+                    basePts = [100, 200, 400][linesCleared] || 400;
+                    label = linesCleared === 2 ? 'T-SPIN MINI DOUBLE' : 'T-SPIN MINI';
+                    colorClass = 'text-fuchsia-300';
+                } else {
+                    basePts = [0, 100, 300, 500, 800][linesCleared] || 800;
+                    const names = ['', 'SINGLE', 'DOUBLE', 'TRIPLE', 'QUAD!'];
+                    label = names[linesCleared];
+                    colorClass = linesCleared === 4 ? 'text-cyan-300' : 'text-slate-200';
+                }
+
+                if (state.b2b > 0 && isDifficult) {
+                    basePts = Math.floor(basePts * 1.5);
+                    label = `B2B ${label}`;
+                }
+                if (state.combo > 0) {
+                    basePts += 50 * state.combo;
+                }
+
+                const lvMult = getEffectiveLevel();
+                state.score += basePts * lvMult;
+
+                // All Clear (Perfect Clear) Bonus
+                const isAllClear = state.board.every((row) => row.every((cell) => cell === null));
+                if (isAllClear) {
+                    state.score += 3500 * lvMult;
+                    showCallout('ALL CLEAR!', 'text-amber-300');
+                } else {
+                    showCallout(label, colorClass);
+                }
+
+                if (state.combo >= 1) {
+                    setTimeout(() => showCallout(`${state.combo} COMBO`, 'text-amber-300'), 90);
+                }
+
+                // Level progression
+                if (state.mode === 'BLITZ') {
+                    state.level = Math.min(20, Math.floor(state.lines / 5) + 1);
+                } else if (state.mode === 'ZEN' && state.zenAutoGravity) {
+                    const targetLv = Math.min(20, Math.floor(state.lines / 10) + 1);
+                    if (targetLv > state.zenLevel) {
+                        state.zenLevel = targetLv;
+                        const zVal = document.getElementById('zen-lv-val');
+                        if (zVal) zVal.textContent = state.zenLevel;
+                    }
+                }
+
+                sfx.clear(linesCleared, tSpinType !== 'NONE', state.combo);
+
+                // Check 40L Completion
+                if (state.mode === '40L' && state.lines >= 40) {
+                    state.status = 'FINISHED';
+                    sfx.win();
+                    showResultScreen(true);
+                    return;
+                }
+            } else {
+                state.combo = -1;
+                if (tSpinType === 'TSPIN') {
+                    state.score += 400 * getEffectiveLevel();
+                    state.tspins++;
+                    showCallout('T-SPIN', 'text-fuchsia-400');
+                } else if (tSpinType === 'MINI') {
+                    state.score += 100 * getEffectiveLevel();
+                    showCallout('T-SPIN MINI', 'text-fuchsia-300');
+                }
+                sfx.lock();
+            }
+
+            // Save live ZEN record if higher
+            if (state.mode === 'ZEN' && state.score > (state.bests['ZEN'] || 0)) {
+                state.bests['ZEN'] = state.score;
+                localStorage.setItem('tetrio_solo_bests_v1', JSON.stringify(state.bests));
+                saveCloudProfile();
+            }
+
+            spawnPiece();
+        }
+
+        function getEffectiveLevel() {
+            if (state.mode === '40L') return 1;
+            if (state.mode === 'BLITZ') return state.level;
+            return state.zenLevel;
+        }
+
+        function getGravityCellsPerSec() {
+            const lv = getEffectiveLevel();
+            // Modern Guideline gravity curve (cells per second)
+            const table = [
+                1.0, 1.3, 1.7, 2.2, 2.9,
+                3.8, 5.0, 6.6, 8.8, 11.8,
+                15.8, 21.2, 28.5, 38.5, 52.0,
+                70.0, 95.0, 130.0, 180.0, 600.0
+            ];
+            return table[Math.min(Math.max(lv, 1), 20) - 1];
+        }
+
+        function showCallout(text, colorClass = 'text-white') {
+            if (!text) return;
+            const container = document.getElementById('callout-container');
+            if (!container) return;
+            const el = document.createElement('div');
+            el.className = `callout-anim text-xs sm:text-sm font-black tracking-wider drop-shadow ${colorClass}`;
+            el.textContent = text;
+            container.appendChild(el);
+            while (container.children.length > 3) {
+                container.removeChild(container.firstChild);
+            }
+            setTimeout(() => {
+                if (el.parentNode) el.parentNode.removeChild(el);
+            }, 1450);
+        }
+
+        function triggerBoardShake() {
+            if (!boardWrapper) return;
+            boardWrapper.style.transform = 'translateY(3px)';
+            setTimeout(() => {
+                boardWrapper.style.transform = 'translateY(0px)';
+            }, 55);
+        }
+
+        function spawnLineParticles(rows) {
+            const cs = state.cellSize;
+            rows.forEach((r) => {
+                const visR = r - BUFFER_ROWS;
+                if (visR < 0) return;
+                for (let i = 0; i < 14; i++) {
+                    state.particles.push({
+                        x: Math.random() * COLS * cs,
+                        y: (visR + 0.5) * cs,
+                        vx: (Math.random() - 0.5) * 220,
+                        vy: (Math.random() - 0.8) * 180,
+                        life: 320 + Math.random() * 180,
+                        maxLife: 500,
+                        color: i % 2 === 0 ? '#a78bfa' : '#38bdf8'
+                    });
+                }
+            });
+        }
+
+        // Game Flow Controls
+        function startNewGame(mode = state.mode) {
+            sfx.stopBGM();
+            sfx.noteIdx = 0;
+            state.mode = mode;
+            state.board = createEmptyBoard();
+            state.bag = [];
+            state.nextQueue = [];
+            state.holdPiece = null;
+            state.canHold = true;
+            state.active = null;
+
+            state.elapsedMs = 0;
+            state.gravityAccum = 0;
+            state.lockTimerMs = 0;
+            state.lockResets = 0;
+
+            state.lines = 0;
+            state.pieces = 0;
+            state.score = 0;
+            state.level = 1;
+            state.combo = -1;
+            state.maxCombo = 0;
+            state.b2b = -1;
+            state.quads = 0;
+            state.tspins = 0;
+            state.particles = [];
+
+            updateModeTabsUI();
+            document.getElementById('menu-overlay').classList.add('hidden');
+            document.getElementById('pause-overlay').classList.add('hidden');
+            document.getElementById('result-overlay').classList.add('hidden');
+
+            const zenControls = document.getElementById('zen-controls');
+            if (mode === 'ZEN') {
+                zenControls.classList.remove('hidden');
+                document.getElementById('zen-lv-val').textContent = state.zenLevel;
+            } else {
+                zenControls.classList.add('hidden');
+            }
+
+            refillBag();
+            refillBag();
+            for (let i = 0; i < 5; i++) {
+                state.nextQueue.push(state.bag.shift());
+            }
+            renderHold();
+            renderNext();
+
+            if (mode === 'ZEN') {
+                state.status = 'PLAYING';
+                document.getElementById('countdown-overlay').classList.add('hidden');
+                sfx.startBGM();
+                spawnPiece();
+            } else {
+                state.status = 'COUNTDOWN';
+                state.countdownMs = 2100;
+                const cdOverlay = document.getElementById('countdown-overlay');
+                cdOverlay.classList.remove('hidden');
+                document.getElementById('countdown-text').textContent = '3';
+                document.getElementById('countdown-sub').textContent = 'GET READY';
+                sfx.countdown(false);
+            }
+            updateHUD();
+        }
+
+        function pauseGame() {
+            if (state.status !== 'PLAYING' && state.status !== 'COUNTDOWN') return;
+            sfx.stopBGM();
+            state.pausedFrom = state.status;
+            state.status = 'PAUSED';
+            state.input.left = false;
+            state.input.right = false;
+            state.input.down = false;
+            document.getElementById('countdown-overlay').classList.add('hidden');
+            document.getElementById('pause-overlay').classList.remove('hidden');
+        }
+
+        function resumeGame() {
+            if (state.status !== 'PAUSED') return;
+            document.getElementById('pause-overlay').classList.add('hidden');
+            if (state.mode === 'ZEN') {
+                state.status = 'PLAYING';
+                sfx.startBGM();
+                return;
+            }
+            state.status = 'COUNTDOWN';
+            state.countdownMs = 1500;
+            const cdOverlay = document.getElementById('countdown-overlay');
+            cdOverlay.classList.remove('hidden');
+            document.getElementById('countdown-text').textContent = '3';
+            document.getElementById('countdown-sub').textContent = 'RESUMING';
+            sfx.countdown(false);
+        }
+
+        function returnToMenu() {
+            sfx.stopBGM();
+            state.status = 'MENU';
+            state.active = null;
+            document.getElementById('pause-overlay').classList.add('hidden');
+            document.getElementById('countdown-overlay').classList.add('hidden');
+            document.getElementById('result-overlay').classList.add('hidden');
+            document.getElementById('zen-controls').classList.add('hidden');
+            document.getElementById('menu-overlay').classList.remove('hidden');
+            renderBoard();
+        }
+
+        function showResultScreen(completed) {
+            sfx.stopBGM();
+            const overlay = document.getElementById('result-overlay');
+            const badge = document.getElementById('result-badge');
+            const title = document.getElementById('result-title');
+            const subtitle = document.getElementById('result-subtitle');
+            const mainLabel = document.getElementById('res-main-label');
+            const mainVal = document.getElementById('res-main-val');
+
+            let isNewBest = false;
+
+            if (state.mode === '40L') {
+                if (completed) {
+                    title.textContent = '40 LINES CLEAR!';
+                    subtitle.textContent = '40줄 스프린트 완주 기록';
+                    mainLabel.textContent = 'FINAL TIME';
+                    mainVal.textContent = formatTime(state.elapsedMs);
+                    if (!state.bests['40L'] || state.elapsedMs < state.bests['40L']) {
+                        state.bests['40L'] = Math.round(state.elapsedMs);
+                        isNewBest = true;
+                    }
+                } else {
+                    title.textContent = 'TOP OUT';
+                    subtitle.textContent = '블록이 천장에 닿았습니다';
+                    mainLabel.textContent = 'LINES CLEARED';
+                    mainVal.textContent = `${state.lines} / 40`;
+                }
+            } else if (state.mode === 'BLITZ') {
+                title.textContent = completed ? 'TIME UP!' : 'TOP OUT';
+                subtitle.textContent = '2분 블리츠 최종 점수';
+                mainLabel.textContent = 'FINAL SCORE';
+                mainVal.textContent = state.score.toLocaleString();
+                if (state.score > (state.bests['BLITZ'] || 0)) {
+                    state.bests['BLITZ'] = state.score;
+                    isNewBest = true;
+                }
+            } else {
+                title.textContent = 'SESSION END';
+                subtitle.textContent = '자유 연습 기록';
+                mainLabel.textContent = 'SCORE';
+                mainVal.textContent = state.score.toLocaleString();
+                if (state.score > (state.bests['ZEN'] || 0)) {
+                    state.bests['ZEN'] = state.score;
+                    isNewBest = true;
+                }
+            }
+
+            if (isNewBest) {
+                badge.classList.remove('hidden');
+                localStorage.setItem('tetrio_solo_bests_v1', JSON.stringify(state.bests));
+                saveCloudProfile();
+                updateAccountUI();
+            } else {
+                badge.classList.add('hidden');
+            }
+
+            const secs = Math.max(state.elapsedMs / 1000, 0.01);
+            document.getElementById('res-pps').textContent = (state.pieces / secs).toFixed(2);
+            document.getElementById('res-pieces-lines').textContent = `${state.pieces} / ${state.lines}`;
+            document.getElementById('res-combo').textContent = state.maxCombo;
+            document.getElementById('res-specials').textContent = `${state.quads} / ${state.tspins}`;
+
+            updateHUD();
+            overlay.classList.remove('hidden');
+        }
+
+        function formatTime(ms) {
+            const totalMs = Math.max(0, Math.floor(ms));
+            const mins = Math.floor(totalMs / 60000);
+            const secs = Math.floor((totalMs % 60000) / 1000);
+            const hundredths = Math.floor((totalMs % 1000) / 10);
+            return `${mins}:${String(secs).padStart(2, '0')}.${String(hundredths).padStart(2, '0')}`;
+        }
+
+        // Simulation Loop
+        let lastFrameTime = performance.now();
+
+        function gameLoop(now) {
+            const dt = Math.min(now - lastFrameTime, 100);
+            lastFrameTime = now;
+
+            update(dt);
+            renderBoard();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        function update(dt) {
+            // Update particles regardless of state
+            for (let i = state.particles.length - 1; i >= 0; i--) {
+                const pt = state.particles[i];
+                pt.x += pt.vx * (dt / 1000);
+                pt.y += pt.vy * (dt / 1000);
+                pt.vy += 450 * (dt / 1000);
+                pt.life -= dt;
+                if (pt.life <= 0) state.particles.splice(i, 1);
+            }
+
+            if (state.lineFlashTimer > 0) {
+                state.lineFlashTimer = Math.max(0, state.lineFlashTimer - dt);
+            }
+
+            // Live handling test strip inside settings modal
+            if (!document.getElementById('settings-modal').classList.contains('hidden')) {
+                updateHandlingTestStrip(dt);
+            }
+
+            if (state.status === 'COUNTDOWN') {
+                const prevSec = Math.ceil(state.countdownMs / 700);
+                state.countdownMs -= dt;
+                const curSec = Math.ceil(state.countdownMs / 700);
+                if (state.countdownMs <= 0) {
+                    document.getElementById('countdown-overlay').classList.add('hidden');
+                    state.status = 'PLAYING';
+                    sfx.countdown(true);
+                    sfx.startBGM();
+                    if (!state.active) spawnPiece();
+                } else if (curSec !== prevSec && curSec >= 1) {
+                    document.getElementById('countdown-text').textContent = String(curSec);
+                    sfx.countdown(false);
+                }
+                return;
+            }
+
+            if (state.status !== 'PLAYING') return;
+
+            state.elapsedMs += dt;
+
+            // Blitz 2-minute limit check
+            if (state.mode === 'BLITZ' && state.elapsedMs >= 120000) {
+                state.elapsedMs = 120000;
+                state.status = 'FINISHED';
+                sfx.stopBGM();
+                sfx.win();
+                showResultScreen(true);
+                updateHUD();
+                return;
+            }
+
+            if (!state.active) return;
+
+            // 1. Horizontal DAS / ARR Handling
+            const dir = state.input.lastDir;
+            const holdingDir = (dir === -1 && state.input.left) || (dir === 1 && state.input.right);
+            if (holdingDir) {
+                state.input.dasTimer += dt;
+                if (state.input.dasTimer >= state.handling.das) {
+                    if (state.handling.arr === 0) {
+                        while (tryMove(dir, 0)) {}
+                    } else {
+                        state.input.arrTimer += dt;
+                        while (state.input.arrTimer >= state.handling.arr) {
+                            state.input.arrTimer -= state.handling.arr;
+                            if (!tryMove(dir, 0)) break;
+                        }
+                    }
+                }
+            }
+
+            // 2. Gravity & Soft Drop (SDF)
+            const baseGrav = getGravityCellsPerSec();
+            if (state.input.down) {
+                if (state.handling.sdf >= 41) {
+                    while (tryMove(0, 1, true)) {}
+                } else {
+                    const sdSpeed = Math.max(baseGrav * state.handling.sdf, state.handling.sdf * 1.6);
+                    state.gravityAccum += sdSpeed * (dt / 1000);
+                    while (state.gravityAccum >= 1) {
+                        state.gravityAccum -= 1;
+                        if (!tryMove(0, 1, true)) {
+                            state.gravityAccum = 0;
+                            break;
+                        }
+                    }
+                }
+            } else {
+                state.gravityAccum += baseGrav * (dt / 1000);
+                while (state.gravityAccum >= 1) {
+                    state.gravityAccum -= 1;
+                    if (!tryMove(0, 1, false)) {
+                        state.gravityAccum = 0;
+                        break;
+                    }
+                }
+            }
+
+            // 3. Ground Lock Delay
+            const grounded = !isValidPosition(state.active.type, state.active.rot, state.active.x, state.active.y + 1);
+            if (grounded) {
+                state.lockTimerMs += dt;
+                if (state.lockTimerMs >= LOCK_DELAY_MS) {
+                    lockActivePiece();
+                }
+            } else {
+                state.lockTimerMs = 0;
+            }
+
+            updateHUD();
+        }
+
+        function updateHandlingTestStrip(dt) {
+            const dir = state.input.lastDir;
+            const holdingDir = (dir === -1 && state.input.left) || (dir === 1 && state.input.right);
+            if (holdingDir) {
+                state.input.dasTimer += dt;
+                if (state.input.dasTimer >= state.handling.das) {
+                    if (state.handling.arr === 0) {
+                        state.testStripPos = dir === -1 ? 0 : 9;
+                    } else {
+                        state.input.arrTimer += dt;
+                        while (state.input.arrTimer >= state.handling.arr) {
+                            state.input.arrTimer -= state.handling.arr;
+                            state.testStripPos = Math.max(0, Math.min(9, state.testStripPos + dir));
+                        }
+                    }
+                }
+            }
+            renderHandlingTestStrip();
+        }
+
+        function renderHandlingTestStrip() {
+            const track = document.getElementById('handling-test-track');
+            if (!track) return;
+            if (track.children.length !== 10) {
+                track.innerHTML = '';
+                for (let i = 0; i < 10; i++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'rounded transition-colors duration-75';
+                    track.appendChild(cell);
+                }
+            }
+            for (let i = 0; i < 10; i++) {
+                track.children[i].className = i === state.testStripPos
+                    ? 'rounded bg-violet-500 shadow-[0_0_8px_rgba(139,92,246,0.8)]'
+                    : 'rounded bg-white/5';
+            }
+            const lbl = document.getElementById('test-pos-label');
+            if (lbl) lbl.textContent = `${state.testStripPos + 1} / 10`;
+        }
+
+        // Rendering Functions
+        function resizeCanvases() {
+            const header = document.getElementById('top-header');
+            const mobileCtrls = document.getElementById('mobile-controls');
+            const headerH = header ? header.offsetHeight : 56;
+            const mobileH = (mobileCtrls && window.innerWidth < 640) ? (mobileCtrls.offsetHeight + 12) : 0;
+            const availH = Math.max(300, window.innerHeight - headerH - mobileH - 24);
+            const availW = Math.max(160, window.innerWidth - (window.innerWidth < 640 ? 215 : 400));
+
+            const cs = Math.max(16, Math.min(Math.floor(availH / VISIBLE_ROWS), Math.floor(availW / COLS), 36));
+            state.cellSize = cs;
+
+            boardCanvas.width = COLS * cs;
+            boardCanvas.height = VISIBLE_ROWS * cs;
+            boardWrapper.style.width = `${COLS * cs + 4}px`;
+            boardWrapper.style.height = `${VISIBLE_ROWS * cs + 4}px`;
+
+            renderBoard();
+            renderHold();
+            renderNext();
+        }
+
+        function drawMino(ctx, x, y, size, type, alpha = 1, isGhost = false) {
+            const col = COLORS[type];
+            if (!col) return;
+            ctx.save();
+            ctx.globalAlpha = alpha;
+
+            const pad = 1;
+            const rx = x + pad;
+            const ry = y + pad;
+            const rw = size - pad * 2;
+            const rh = size - pad * 2;
+
+            if (isGhost) {
+                ctx.strokeStyle = col.fill;
+                ctx.lineWidth = 2;
+                ctx.strokeRect(rx + 1, ry + 1, rw - 2, rh - 2);
+                ctx.fillStyle = col.fill;
+                ctx.globalAlpha = 0.14;
+                ctx.fillRect(rx + 1, ry + 1, rw - 2, rh - 2);
+            } else {
+                ctx.fillStyle = col.fill;
+                ctx.fillRect(rx, ry, rw, rh);
+
+                // Top-left bevel highlight
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+                ctx.fillRect(rx, ry, rw, Math.max(2, size * 0.13));
+                ctx.fillRect(rx, ry, Math.max(2, size * 0.13), rh);
+
+                // Bottom-right shadow
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+                ctx.fillRect(rx, ry + rh - Math.max(2, size * 0.13), rw, Math.max(2, size * 0.13));
+
+                // Inner subtle border
+                ctx.strokeStyle = col.border;
+                ctx.lineWidth = 0.8;
+                ctx.strokeRect(rx + 0.5, ry + 0.5, rw - 1, rh - 1);
+            }
+            ctx.restore();
+        }
+
+        function renderBoard() {
+            const cs = state.cellSize;
+            const w = boardCanvas.width;
+            const h = boardCanvas.height;
+
+            boardCtx.clearRect(0, 0, w, h);
+
+            // Background Grid
+            boardCtx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+            boardCtx.lineWidth = 1;
+            for (let c = 1; c < COLS; c++) {
+                boardCtx.beginPath();
+                boardCtx.moveTo(c * cs, 0);
+                boardCtx.lineTo(c * cs, h);
+                boardCtx.stroke();
+            }
+            for (let r = 1; r < VISIBLE_ROWS; r++) {
+                boardCtx.beginPath();
+                boardCtx.moveTo(0, r * cs);
+                boardCtx.lineTo(w, r * cs);
+                boardCtx.stroke();
+            }
+
+            if (state.status === 'PAUSED') return;
+
+            // Locked Stack
+            if (state.board && state.board.length >= TOTAL_ROWS) {
+                for (let r = BUFFER_ROWS; r < TOTAL_ROWS; r++) {
+                    const visR = r - BUFFER_ROWS;
+                    const row = state.board[r];
+                    if (!row) continue;
+                    for (let c = 0; c < COLS; c++) {
+                        const cell = row[c];
+                        if (cell) {
+                            drawMino(boardCtx, c * cs, visR * cs, cs, cell, 1, false);
+                        }
+                    }
+                }
+            }
+
+            // Line Clear Flash
+            if (state.lineFlashTimer > 0) {
+                boardCtx.save();
+                boardCtx.fillStyle = `rgba(255, 255, 255, ${(state.lineFlashTimer / 140) * 0.55})`;
+                state.lineFlashRows.forEach((r) => {
+                    const visR = r - BUFFER_ROWS;
+                    if (visR >= 0) boardCtx.fillRect(0, visR * cs, w, cs);
+                });
+                boardCtx.restore();
+            }
+
+            // Active Piece & Ghost
+            if (state.active && (state.status === 'PLAYING' || state.status === 'COUNTDOWN')) {
+                const p = state.active;
+                const matrix = SHAPES[p.type][p.rot];
+                const ghostY = getGhostY();
+
+                // Ghost
+                if (ghostY > p.y) {
+                    for (let r = 0; r < matrix.length; r++) {
+                        for (let c = 0; c < matrix[r].length; c++) {
+                            if (!matrix[r][c]) continue;
+                            const visR = ghostY + r - BUFFER_ROWS;
+                            if (visR >= 0) {
+                                drawMino(boardCtx, (p.x + c) * cs, visR * cs, cs, p.type, 1, true);
+                            }
+                        }
+                    }
+                }
+
+                // Active Piece (with subtle lock-delay dimming)
+                const lockProgress = Math.min(state.lockTimerMs / LOCK_DELAY_MS, 1);
+                const pieceAlpha = 1 - lockProgress * 0.25;
+                for (let r = 0; r < matrix.length; r++) {
+                    for (let c = 0; c < matrix[r].length; c++) {
+                        if (!matrix[r][c]) continue;
+                        const visR = p.y + r - BUFFER_ROWS;
+                        if (visR >= -1) {
+                            drawMino(boardCtx, (p.x + c) * cs, visR * cs, cs, p.type, pieceAlpha, false);
+                        }
+                    }
+                }
+            }
+
+            // Particles
+            state.particles.forEach((pt) => {
+                boardCtx.save();
+                boardCtx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+                boardCtx.fillStyle = pt.color;
+                boardCtx.fillRect(pt.x - 2, pt.y - 2, 4, 4);
+                boardCtx.restore();
+            });
+        }
+
+        function drawMiniPiece(ctx, type, centerX, centerY, cellSize, alpha = 1) {
+            if (!type) return;
+            const matrix = SHAPES[type][0];
+            let minC = 4, maxC = 0, minR = 4, maxR = 0;
+            for (let r = 0; r < matrix.length; r++) {
+                for (let c = 0; c < matrix[r].length; c++) {
+                    if (matrix[r][c]) {
+                        if (c < minC) minC = c;
+                        if (c > maxC) maxC = c;
+                        if (r < minR) minR = r;
+                        if (r > maxR) maxR = r;
+                    }
+                }
+            }
+            const pw = (maxC - minC + 1) * cellSize;
+            const ph = (maxR - minR + 1) * cellSize;
+            const startX = centerX - pw / 2;
+            const startY = centerY - ph / 2;
+
+            for (let r = minR; r <= maxR; r++) {
+                for (let c = minC; c <= maxC; c++) {
+                    if (matrix[r][c]) {
+                        drawMino(
+                            ctx,
+                            startX + (c - minC) * cellSize,
+                            startY + (r - minR) * cellSize,
+                            cellSize,
+                            type,
+                            alpha,
+                            false
+                        );
+                    }
+                }
+            }
+        }
+
+        function renderHold() {
+            holdCtx.clearRect(0, 0, holdCanvas.width, holdCanvas.height);
+            if (!state.holdPiece) return;
+            drawMiniPiece(
+                holdCtx,
+                state.holdPiece,
+                holdCanvas.width / 2,
+                holdCanvas.height / 2,
+                22,
+                state.canHold ? 1 : 0.35
+            );
+        }
+
+        function renderNext() {
+            nextCtx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
+            const slotH = nextCanvas.height / 5;
+            for (let i = 0; i < 5; i++) {
+                const type = state.nextQueue[i];
+                if (type) {
+                    drawMiniPiece(
+                        nextCtx,
+                        type,
+                        nextCanvas.width / 2,
+                        slotH * i + slotH / 2,
+                        i === 0 ? 22 : 19,
+                        1
+                    );
+                }
+            }
+        }
+
+        function updateHUD() {
+            const pLabel = document.getElementById('stat-primary-label');
+            const pVal = document.getElementById('stat-primary-value');
+            const timeEl = document.getElementById('stat-time');
+            const bestEl = document.getElementById('stat-best');
+
+            if (state.mode === '40L') {
+                pLabel.textContent = '남은 라인';
+                pVal.textContent = Math.max(0, 40 - state.lines);
+                timeEl.textContent = formatTime(state.elapsedMs);
+                bestEl.textContent = state.bests['40L'] ? formatTime(state.bests['40L']) : '--';
+            } else if (state.mode === 'BLITZ') {
+                pLabel.textContent = '남은 시간';
+                const rem = Math.max(0, 120000 - state.elapsedMs);
+                pVal.textContent = formatTime(rem);
+                timeEl.textContent = `Lv.${state.level} (${state.lines}L)`;
+                bestEl.textContent = state.bests['BLITZ'] ? Number(state.bests['BLITZ']).toLocaleString() : '--';
+            } else {
+                pLabel.textContent = '지운 라인';
+                pVal.textContent = state.lines;
+                timeEl.textContent = formatTime(state.elapsedMs);
+                bestEl.textContent = state.bests['ZEN'] ? Number(state.bests['ZEN']).toLocaleString() : '--';
+            }
+
+            const secs = Math.max(state.elapsedMs / 1000, 0.01);
+            document.getElementById('stat-pps').textContent = state.pieces > 0 ? (state.pieces / secs).toFixed(2) : '0.00';
+            document.getElementById('stat-pieces').textContent = state.pieces;
+            document.getElementById('stat-score').textContent = state.score.toLocaleString();
+        }
+
+        function updateModeTabsUI() {
+            document.querySelectorAll('.mode-btn').forEach((btn) => {
+                if (btn.dataset.mode === state.mode) {
+                    btn.className = 'mode-btn px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all bg-violet-600 text-white shadow-md shadow-violet-600/25';
+                } else {
+                    btn.className = 'mode-btn px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-400 hover:text-white transition-all';
+                }
+            });
+        }
+
+        function updateZenAutoButtonUI() {
+            const btn = document.getElementById('zen-auto-btn');
+            if (!btn) return;
+            if (state.zenAutoGravity) {
+                btn.textContent = '가속 ON';
+                btn.className = 'px-1.5 py-0.5 rounded bg-emerald-500/25 border border-emerald-500/40 text-[10px] font-bold text-emerald-300 transition-colors';
+            } else {
+                btn.textContent = '가속 OFF';
+                btn.className = 'px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/20 text-[10px] font-bold text-slate-300 transition-colors';
+            }
+        }
+
+        // Keybind Formatting & Matching
+        function formatKeyCode(code) {
+            const map = {
+                ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓',
+                Space: 'SPACE', ShiftLeft: 'L-SHIFT', ShiftRight: 'R-SHIFT',
+                ControlLeft: 'L-CTRL', ControlRight: 'R-CTRL', AltLeft: 'L-ALT', AltRight: 'R-ALT',
+                Escape: 'ESC', Enter: 'ENTER', Backspace: 'BKSP', Tab: 'TAB'
+            };
+            if (map[code]) return map[code];
+            if (code.startsWith('Key')) return code.slice(3);
+            if (code.startsWith('Digit')) return code.slice(5);
+            return code;
+        }
+
+        function matchesAction(code, action) {
+            const list = state.keybinds[action];
+            return Array.isArray(list) && list.indexOf(code) !== -1;
+        }
+
+        function updateControlsGuideUI() {
+            const moveEl = document.getElementById('guide-move');
+            if (moveEl) {
+                const l = state.keybinds.moveLeft.map(formatKeyCode).join('/');
+                const r = state.keybinds.moveRight.map(formatKeyCode).join('/');
+                moveEl.textContent = `${l} / ${r}`;
+            }
+            ['softDrop', 'hardDrop', 'rotateCW', 'rotateCCW', 'rotate180', 'hold', 'pause', 'restart'].forEach((act) => {
+                const el = document.getElementById(`guide-${act}`);
+                if (el && state.keybinds[act]) {
+                    el.textContent = state.keybinds[act].slice(0, 2).map(formatKeyCode).join(' / ');
+                }
+            });
+        }
+
+        function renderKeybindList() {
+            const container = document.getElementById('keybind-list');
+            if (!container) return;
+            container.innerHTML = '';
+
+            Object.keys(KEYBIND_LABELS).forEach((action) => {
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between bg-[#111118] border border-white/5 px-3 py-2 rounded-xl';
+
+                const label = document.createElement('span');
+                label.className = 'text-xs font-bold text-slate-200';
+                label.textContent = KEYBIND_LABELS[action];
+
+                const keysWrap = document.createElement('div');
+                keysWrap.className = 'flex items-center gap-1.5 flex-wrap justify-end';
+
+                const keys = state.keybinds[action] || [];
+                keys.forEach((code, idx) => {
+                    const isListening = state.rebindingAction === action && state.rebindingIndex === idx;
+                    const btn = document.createElement('button');
+                    btn.className = isListening
+                        ? 'px-2.5 py-1 rounded-lg bg-amber-500 text-black font-mono-num text-[11px] font-black animate-pulse'
+                        : 'px-2.5 py-1 rounded-lg bg-[#1d1d2b] hover:bg-violet-600/30 border border-white/10 text-slate-200 font-mono-num text-[11px] font-bold transition-colors';
+                    btn.textContent = isListening ? '키 입력...' : formatKeyCode(code);
+                    btn.onclick = () => {
+                        state.rebindingAction = action;
+                        state.rebindingIndex = idx;
+                        renderKeybindList();
+                    };
+                    keysWrap.appendChild(btn);
+
+                    if (keys.length > 1) {
+                        const delBtn = document.createElement('button');
+                        delBtn.className = 'text-[10px] text-slate-500 hover:text-rose-400 px-1';
+                        delBtn.textContent = '×';
+                        delBtn.title = '보조 키 삭제';
+                        delBtn.onclick = () => {
+                            state.keybinds[action].splice(idx, 1);
+                            saveKeybinds();
+                            renderKeybindList();
+                        };
+                        keysWrap.appendChild(delBtn);
+                    }
+                });
+
+                if (keys.length < 3) {
+                    const addBtn = document.createElement('button');
+                    addBtn.className = 'w-6 h-6 rounded-lg bg-white/5 hover:bg-white/15 text-slate-400 hover:text-white text-xs font-bold';
+                    addBtn.textContent = '+';
+                    addBtn.title = '보조 키 추가';
+                    addBtn.onclick = () => {
+                        state.rebindingAction = action;
+                        state.rebindingIndex = keys.length;
+                        renderKeybindList();
+                    };
+                    keysWrap.appendChild(addBtn);
+                }
+
+                row.appendChild(label);
+                row.appendChild(keysWrap);
+                container.appendChild(row);
+            });
+        }
+
+        function saveHandling() {
+            localStorage.setItem('tetrio_solo_handling_v1', JSON.stringify(state.handling));
+            saveCloudProfile();
+        }
+
+        function saveKeybinds() {
+            localStorage.setItem('tetrio_solo_keybinds_v1', JSON.stringify(state.keybinds));
+            updateControlsGuideUI();
+            saveCloudProfile();
+        }
+
+        function syncHandlingSliders() {
+            const dasIn = document.getElementById('input-das');
+            const arrIn = document.getElementById('input-arr');
+            const sdfIn = document.getElementById('input-sdf');
+            const volIn = document.getElementById('input-volume');
+            if (!dasIn) return;
+
+            dasIn.value = state.handling.das;
+            arrIn.value = state.handling.arr;
+            sdfIn.value = state.handling.sdf;
+            
+            if (volIn) {
+                const pct = Math.round(sfx.globalVolume * 100);
+                volIn.value = pct;
+                document.getElementById('val-volume').textContent = `${pct}%`;
+            }
+
+            document.getElementById('val-das').textContent = `${state.handling.das} ms (${(state.handling.das / 16.67).toFixed(1)}F)`;
+            document.getElementById('val-arr').textContent = state.handling.arr === 0
+                ? '0 ms (즉시 이동)'
+                : `${state.handling.arr} ms (${(state.handling.arr / 16.67).toFixed(1)}F)`;
+            document.getElementById('val-sdf').textContent = state.handling.sdf >= 41 ? '∞ (즉시 낙하)' : `${state.handling.sdf}x`;
+        }
+
+        function showSettingsToast(msg) {
+            const toast = document.getElementById('settings-toast');
+            if (!toast) return;
+            toast.textContent = msg;
+            toast.classList.remove('hidden');
+            setTimeout(() => toast.classList.add('hidden'), 2500);
+        }
+
+        // Keyboard Input Listeners
+        window.addEventListener('keydown', (e) => {
+            const tag = document.activeElement ? document.activeElement.tagName : '';
+            if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+
+            const code = e.code;
+
+            // Key rebinding capture mode
+            if (state.rebindingAction) {
+                e.preventDefault();
+                if (code !== 'Escape') {
+                    const list = state.keybinds[state.rebindingAction];
+                    if (state.rebindingIndex < list.length) {
+                        list[state.rebindingIndex] = code;
+                    } else {
+                        list.push(code);
+                    }
+                    saveKeybinds();
+                }
+                state.rebindingAction = null;
+                renderKeybindList();
+                return;
+            }
+
+            const settingsOpen = !document.getElementById('settings-modal').classList.contains('hidden');
+            const lbOpen = !document.getElementById('leaderboard-modal').classList.contains('hidden');
+
+            if (matchesAction(code, 'pause')) {
+                e.preventDefault();
+                if (settingsOpen) {
+                    document.getElementById('settings-modal').classList.add('hidden');
+                    return;
+                }
+                if (lbOpen) {
+                    document.getElementById('leaderboard-modal').classList.add('hidden');
+                    return;
+                }
+                if (state.status === 'PAUSED') resumeGame();
+                else if (state.status === 'PLAYING' || state.status === 'COUNTDOWN') pauseGame();
+                return;
+            }
+
+            if (lbOpen) return;
+
+            // Allow testing DAS/ARR inside Settings Modal
+            if (settingsOpen) {
+                if (matchesAction(code, 'moveLeft')) {
+                    e.preventDefault();
+                    if (!state.input.left) {
+                        state.input.left = true;
+                        state.input.lastDir = -1;
+                        state.input.dasTimer = 0;
+                        state.input.arrTimer = 0;
+                        state.testStripPos = Math.max(0, state.testStripPos - 1);
+                        renderHandlingTestStrip();
+                    }
+                } else if (matchesAction(code, 'moveRight')) {
+                    e.preventDefault();
+                    if (!state.input.right) {
+                        state.input.right = true;
+                        state.input.lastDir = 1;
+                        state.input.dasTimer = 0;
+                        state.input.arrTimer = 0;
+                        state.testStripPos = Math.min(9, state.testStripPos + 1);
+                        renderHandlingTestStrip();
+                    }
+                }
+                return;
+            }
+
+            if (matchesAction(code, 'restart') && state.status !== 'MENU') {
+                e.preventDefault();
+                startNewGame(state.mode);
+                return;
+            }
+
+            if (matchesAction(code, 'moveLeft')) {
+                e.preventDefault();
+                if (!state.input.left) {
+                    state.input.left = true;
+                    state.input.lastDir = -1;
+                    state.input.dasTimer = 0;
+                    state.input.arrTimer = 0;
+                    tryMove(-1, 0);
+                }
+            } else if (matchesAction(code, 'moveRight')) {
+                e.preventDefault();
+                if (!state.input.right) {
+                    state.input.right = true;
+                    state.input.lastDir = 1;
+                    state.input.dasTimer = 0;
+                    state.input.arrTimer = 0;
+                    tryMove(1, 0);
+                }
+            } else if (matchesAction(code, 'softDrop')) {
+                e.preventDefault();
+                if (!state.input.down) {
+                    state.input.down = true;
+                    tryMove(0, 1, true);
+                }
+            } else if (matchesAction(code, 'hardDrop')) {
+                e.preventDefault();
+                if (!e.repeat) hardDrop();
+            } else if (matchesAction(code, 'rotateCW')) {
+                e.preventDefault();
+                if (!e.repeat) tryRotate(1);
+            } else if (matchesAction(code, 'rotateCCW')) {
+                e.preventDefault();
+                if (!e.repeat) tryRotate(-1);
+            } else if (matchesAction(code, 'rotate180')) {
+                e.preventDefault();
+                if (!e.repeat) tryRotate(2);
+            } else if (matchesAction(code, 'hold')) {
+                e.preventDefault();
+                if (!e.repeat) holdCurrentPiece();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            const code = e.code;
+            if (matchesAction(code, 'moveLeft')) {
+                state.input.left = false;
+                if (state.input.right) {
+                    state.input.lastDir = 1;
+                    state.input.dasTimer = 0;
+                    state.input.arrTimer = 0;
+                } else {
+                    state.input.lastDir = 0;
+                }
+            } else if (matchesAction(code, 'moveRight')) {
+                state.input.right = false;
+                if (state.input.left) {
+                    state.input.lastDir = -1;
+                    state.input.dasTimer = 0;
+                    state.input.arrTimer = 0;
+                } else {
+                    state.input.lastDir = 0;
+                }
+            } else if (matchesAction(code, 'softDrop')) {
+                state.input.down = false;
+            }
+        });
+
+        // Mobile Touch Controls
+        document.querySelectorAll('.touch-btn').forEach((btn) => {
+            const action = btn.dataset.touch;
+            btn.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                if (action === 'left') {
+                    state.input.left = true;
+                    state.input.lastDir = -1;
+                    state.input.dasTimer = 0;
+                    tryMove(-1, 0);
+                } else if (action === 'right') {
+                    state.input.right = true;
+                    state.input.lastDir = 1;
+                    state.input.dasTimer = 0;
+                    tryMove(1, 0);
+                } else if (action === 'down') {
+                    state.input.down = true;
+                    tryMove(0, 1, true);
+                } else if (action === 'cw') {
+                    tryRotate(1);
+                } else if (action === 'ccw') {
+                    tryRotate(-1);
+                } else if (action === 'hold') {
+                    holdCurrentPiece();
+                } else if (action === 'harddrop') {
+                    hardDrop();
+                }
+            }, { passive: false });
+
+            btn.addEventListener('touchend', (e) => {
+                e.preventDefault();
+                if (action === 'left') state.input.left = false;
+                if (action === 'right') state.input.right = false;
+                if (action === 'down') state.input.down = false;
+            }, { passive: false });
+        });
+
+        // UI Event Bindings
+        document.querySelectorAll('.mode-btn').forEach((btn) => {
+            btn.addEventListener('click', () => startNewGame(btn.dataset.mode));
+        });
+
+        document.querySelectorAll('.menu-mode-btn').forEach((btn) => {
+            btn.addEventListener('click', () => startNewGame(btn.dataset.selectMode));
+        });
+
+        document.getElementById('btn-play-again').addEventListener('click', () => startNewGame(state.mode));
+        document.getElementById('btn-restart').addEventListener('click', () => {
+            if (state.status !== 'MENU') startNewGame(state.mode);
+        });
+
+        document.getElementById('btn-pause').addEventListener('click', () => {
+            if (state.status === 'PAUSED') resumeGame();
+            else if (state.status === 'PLAYING' || state.status === 'COUNTDOWN') pauseGame();
+        });
+        document.getElementById('btn-resume').addEventListener('click', resumeGame);
+        document.getElementById('btn-pause-restart').addEventListener('click', () => startNewGame(state.mode));
+        document.getElementById('btn-pause-menu').addEventListener('click', returnToMenu);
+        document.getElementById('btn-pause-settings').addEventListener('click', () => {
+            openSettingsModal();
+        });
+
+        // Sound Toggle
+        document.getElementById('btn-sound').addEventListener('click', () => {
+            sfx.enabled = !sfx.enabled;
+            document.getElementById('icon-sound-on').classList.toggle('hidden', !sfx.enabled);
+            document.getElementById('icon-sound-off').classList.toggle('hidden', sfx.enabled);
+            
+            if (sfx.enabled && state.status === 'PLAYING') {
+                sfx.startBGM();
+            } else {
+                sfx.stopBGM();
+            }
+        });
+
+        // ZEN Controls
+        document.getElementById('zen-lv-down').addEventListener('click', () => {
+            state.zenLevel = Math.max(1, state.zenLevel - 1);
+            document.getElementById('zen-lv-val').textContent = state.zenLevel;
+        });
+        document.getElementById('zen-lv-up').addEventListener('click', () => {
+            state.zenLevel = Math.min(20, state.zenLevel + 1);
+            document.getElementById('zen-lv-val').textContent = state.zenLevel;
+        });
+        document.getElementById('zen-auto-btn').addEventListener('click', () => {
+            state.zenAutoGravity = !state.zenAutoGravity;
+            localStorage.setItem('tetrio_solo_zen_auto_v1', state.zenAutoGravity ? '1' : '0');
+            updateZenAutoButtonUI();
+            saveCloudProfile();
+        });
+
+        // Settings Modal
+        function openSettingsModal() {
+            if (state.status === 'PLAYING' || state.status === 'COUNTDOWN') {
+                pauseGame();
+            }
+            syncHandlingSliders();
+            renderKeybindList();
+            renderHandlingTestStrip();
+            document.getElementById('settings-modal').classList.remove('hidden');
+        }
+
+        document.getElementById('btn-settings').addEventListener('click', openSettingsModal);
+        document.getElementById('btn-close-settings').addEventListener('click', () => {
+            state.rebindingAction = null;
+            document.getElementById('settings-modal').classList.add('hidden');
+        });
+        document.getElementById('btn-save-settings').addEventListener('click', () => {
+            state.rebindingAction = null;
+            document.getElementById('settings-modal').classList.add('hidden');
+        });
+
+        document.getElementById('tab-handling').addEventListener('click', () => {
+            document.getElementById('tab-handling').className = 'px-3.5 py-2 text-xs font-extrabold border-b-2 border-violet-500 text-white transition-colors';
+            document.getElementById('tab-keybinds').className = 'px-3.5 py-2 text-xs font-extrabold border-b-2 border-transparent text-slate-400 hover:text-white transition-colors';
+            document.getElementById('panel-handling').classList.remove('hidden');
+            document.getElementById('panel-keybinds').classList.add('hidden');
+        });
+
+        document.getElementById('tab-keybinds').addEventListener('click', () => {
+            document.getElementById('tab-keybinds').className = 'px-3.5 py-2 text-xs font-extrabold border-b-2 border-violet-500 text-white transition-colors';
+            document.getElementById('tab-handling').className = 'px-3.5 py-2 text-xs font-extrabold border-b-2 border-transparent text-slate-400 hover:text-white transition-colors';
+            document.getElementById('panel-keybinds').classList.remove('hidden');
+            document.getElementById('panel-handling').classList.add('hidden');
+            renderKeybindList();
+        });
+
+        document.getElementById('input-volume').addEventListener('input', (e) => {
+            const vol = parseInt(e.target.value, 10);
+            sfx.setVolume(vol / 100);
+            document.getElementById('val-volume').textContent = `${vol}%`;
+        });
+        
+        document.getElementById('input-volume').addEventListener('change', () => {
+            sfx.move(); // 볼륨 조절 완료 시 테스트 효과음 재생
+        });
+
+        document.getElementById('input-das').addEventListener('input', (e) => {
+            state.handling.das = parseInt(e.target.value, 10);
+            syncHandlingSliders();
+            saveHandling();
+        });
+        document.getElementById('input-arr').addEventListener('input', (e) => {
+            state.handling.arr = parseInt(e.target.value, 10);
+            syncHandlingSliders();
+            saveHandling();
+        });
+        document.getElementById('input-sdf').addEventListener('input', (e) => {
+            state.handling.sdf = parseInt(e.target.value, 10);
+            syncHandlingSliders();
+            saveHandling();
+        });
+
+        document.getElementById('btn-reset-settings').addEventListener('click', () => {
+            Object.assign(state.handling, DEFAULT_HANDLING);
+            Object.keys(DEFAULT_KEYBINDS).forEach((k) => {
+                state.keybinds[k] = DEFAULT_KEYBINDS[k].slice();
+            });
+            sfx.setVolume(0.5); // 볼륨 50% 초기화
+            saveHandling();
+            saveKeybinds();
+            syncHandlingSliders();
+            renderKeybindList();
+            showSettingsToast('감도 및 키 설정이 기본값으로 초기화되었습니다.');
+        });
+
+        document.getElementById('btn-export-settings').addEventListener('click', () => {
+            const payload = btoa(encodeURIComponent(JSON.stringify({
+                h: state.handling,
+                k: state.keybinds
+            })));
+            const temp = document.createElement('textarea');
+            temp.value = payload;
+            document.body.appendChild(temp);
+            temp.select();
+            document.execCommand('copy');
+            document.body.removeChild(temp);
+            showSettingsToast('설정 코드가 클립보드에 복사되었습니다!');
+        });
+
+        document.getElementById('btn-import-settings').addEventListener('click', () => {
+            document.getElementById('import-box').classList.toggle('hidden');
+        });
+
+        document.getElementById('btn-apply-import').addEventListener('click', () => {
+            try {
+                const raw = document.getElementById('import-code-input').value.trim();
+                const parsed = JSON.parse(decodeURIComponent(atob(raw)));
+                if (parsed.h) Object.assign(state.handling, parsed.h);
+                if (parsed.k) Object.assign(state.keybinds, parsed.k);
+                saveHandling();
+                saveKeybinds();
+                syncHandlingSliders();
+                renderKeybindList();
+                document.getElementById('import-box').classList.add('hidden');
+                showSettingsToast('설정을 성공적으로 불러왔습니다!');
+            } catch (err) {
+                showSettingsToast('올바르지 않은 설정 코드입니다.');
+            }
+        });
+
+        // Account & Leaderboard Modal Events
+        document.getElementById('btn-leaderboard').addEventListener('click', () => {
+            if (state.status === 'PLAYING' || state.status === 'COUNTDOWN') pauseGame();
+            updateAccountUI();
+            renderLeaderboardList();
+            document.getElementById('leaderboard-modal').classList.remove('hidden');
+        });
+
+        document.getElementById('btn-close-leaderboard').addEventListener('click', () => {
+            document.getElementById('leaderboard-modal').classList.add('hidden');
+        });
+
+        document.getElementById('btn-save-nickname').addEventListener('click', async () => {
+            const val = document.getElementById('input-nickname').value.trim();
+            if (!val) return;
+            cloud.nickname = val;
+            localStorage.setItem('tetris_nickname_v1', val);
+            updateAccountUI();
+            await saveCloudProfile();
+            renderLeaderboardList();
+        });
+
+        document.getElementById('btn-copy-sync-id').addEventListener('click', () => {
+            if (!cloud.syncId) return;
+            const temp = document.createElement('textarea');
+            temp.value = cloud.syncId;
+            document.body.appendChild(temp);
+            temp.select();
+            document.execCommand('copy');
+            document.body.removeChild(temp);
+            const btn = document.getElementById('btn-copy-sync-id');
+            btn.textContent = '복사됨!';
+            setTimeout(() => { btn.textContent = '복사'; }, 1500);
+        });
+
+        document.getElementById('btn-link-sync-id').addEventListener('click', async () => {
+            const code = document.getElementById('input-link-sync-id').value.trim().toUpperCase();
+            const msgEl = document.getElementById('link-status-msg');
+            if (!code) return;
+
+            if (!cloud.ready || !cloud.db) {
+                msgEl.textContent = '먼저 상단 스크립트의 USER_FIREBASE_CONFIG에 Firebase 설정을 연결해주세요.';
+                msgEl.className = 'text-[11px] font-bold mt-1.5 text-amber-400';
+                msgEl.classList.remove('hidden');
+                return;
+            }
+
+            try {
+                const ref = getProfileDocRef(code);
+                const snap = await getDoc(ref);
+                if (!snap.exists()) {
+                    msgEl.textContent = '존재하지 않는 연동 코드입니다. 코드를 다시 확인해주세요.';
+                    msgEl.className = 'text-[11px] font-bold mt-1.5 text-rose-400';
+                    msgEl.classList.remove('hidden');
+                    return;
+                }
+                cloud.syncId = code;
+                localStorage.setItem('tetris_sync_id_v1', code);
+                await loadOrCreateCloudProfile(code);
+                msgEl.textContent = `연동 완료! (${code}) 점수와 설정이 동기화되었습니다.`;
+                msgEl.className = 'text-[11px] font-bold mt-1.5 text-emerald-400';
+                msgEl.classList.remove('hidden');
+                renderLeaderboardList();
+            } catch (e) {
+                msgEl.textContent = '연동 중 오류가 발생했습니다.';
+                msgEl.className = 'text-[11px] font-bold mt-1.5 text-rose-400';
+                msgEl.classList.remove('hidden');
+            }
+        });
+
+        document.querySelectorAll('.lb-tab-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                cloud.activeLbTab = btn.dataset.lbMode;
+                document.querySelectorAll('.lb-tab-btn').forEach((b) => {
+                    b.className = b === btn
+                        ? 'lb-tab-btn px-3 py-1.5 text-xs font-extrabold border-b-2 border-violet-500 text-white'
+                        : 'lb-tab-btn px-3 py-1.5 text-xs font-extrabold border-b-2 border-transparent text-slate-400 hover:text-white';
+                });
+                renderLeaderboardList();
+            });
+        });
+
+        // Auto-pause on tab/window switch
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden && (state.status === 'PLAYING' || state.status === 'COUNTDOWN')) {
+                pauseGame();
+            }
+        });
+
+        window.addEventListener('resize', resizeCanvases);
+
+        /**
+         * ============================================================================
+         * CLOUD ACCOUNT & FIRESTORE SYNC (DEVICE UNIQUE ID)
+         * ============================================================================
+         */
+        async function initCloudAccount() {
+            // Ensure local syncId exists even before Firebase is configured
+            let syncId = localStorage.getItem('tetris_sync_id_v1');
+            if (!syncId) {
+                syncId = generateSyncId();
+                localStorage.setItem('tetris_sync_id_v1', syncId);
+            }
+            cloud.syncId = syncId;
+            updateAccountUI();
+
+            try {
+                let firebaseConfig = null;
+                if (USER_FIREBASE_CONFIG && USER_FIREBASE_CONFIG.apiKey && USER_FIREBASE_CONFIG.projectId) {
+                    firebaseConfig = USER_FIREBASE_CONFIG;
+                } else if (typeof __firebase_config !== 'undefined') {
+                    firebaseConfig = JSON.parse(__firebase_config);
+                }
+
+                if (!firebaseConfig) {
+                    const badge = document.getElementById('account-status-badge');
+                    if (badge) {
+                        badge.textContent = 'Firebase 설정 대기중';
+                        badge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30';
+                    }
+                    return;
+                }
+
+                const app = initializeApp(firebaseConfig);
+                cloud.auth = getAuth(app);
+                cloud.db = getFirestore(app);
+
+                if (USER_FIREBASE_CONFIG && USER_FIREBASE_CONFIG.apiKey) {
+                    await signInAnonymously(cloud.auth);
+                } else if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(cloud.auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(cloud.auth);
+                }
+
+                onAuthStateChanged(cloud.auth, async (user) => {
+                    if (!user) return;
+                    cloud.user = user;
+                    cloud.ready = true;
+
+                    const badge = document.getElementById('account-status-badge');
+                    if (badge) {
+                        badge.textContent = '클라우드 연결됨';
+                        badge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+                    }
+
+                    await loadOrCreateCloudProfile(cloud.syncId);
+                    subscribeLeaderboard();
+                });
+            } catch (err) {
+                console.warn('Cloud initialization skipped or failed:', err);
+            }
+        }
+
+        function generateSyncId() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let code = 'TR-';
+            for (let i = 0; i < 6; i++) {
+                code += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            return code;
+        }
+
+        function getProfileDocRef(syncId) {
+            return doc(cloud.db, 'artifacts', cloud.appId, 'public', 'data', 'tetris_profiles', syncId);
+        }
+
+        async function loadOrCreateCloudProfile(syncId) {
+            if (!cloud.ready || !cloud.db) return false;
+            try {
+                const ref = getProfileDocRef(syncId);
+                const snap = await getDoc(ref);
+                if (snap.exists()) {
+                    const data = snap.data();
+                    if (data.nickname) {
+                        cloud.nickname = data.nickname;
+                        localStorage.setItem('tetris_nickname_v1', data.nickname);
+                    }
+                    if (data.bests) {
+                        if (data.bests['40L'] && (!state.bests['40L'] || data.bests['40L'] < state.bests['40L'])) {
+                            state.bests['40L'] = data.bests['40L'];
+                        }
+                        if (data.bests['BLITZ'] && data.bests['BLITZ'] > (state.bests['BLITZ'] || 0)) {
+                            state.bests['BLITZ'] = data.bests['BLITZ'];
+                        }
+                        if (data.bests['ZEN'] && data.bests['ZEN'] > (state.bests['ZEN'] || 0)) {
+                            state.bests['ZEN'] = data.bests['ZEN'];
+                        }
+                        localStorage.setItem('tetrio_solo_bests_v1', JSON.stringify(state.bests));
+                    }
+                    if (data.handling) {
+                        Object.assign(state.handling, data.handling);
+                        localStorage.setItem('tetrio_solo_handling_v1', JSON.stringify(state.handling));
+                        syncHandlingSliders();
+                    }
+                    if (data.keybinds) {
+                        Object.assign(state.keybinds, data.keybinds);
+                        localStorage.setItem('tetrio_solo_keybinds_v1', JSON.stringify(state.keybinds));
+                        updateControlsGuideUI();
+                    }
+                    if (typeof data.zenAutoGravity === 'boolean') {
+                        state.zenAutoGravity = data.zenAutoGravity;
+                        localStorage.setItem('tetrio_solo_zen_auto_v1', state.zenAutoGravity ? '1' : '0');
+                        updateZenAutoButtonUI();
+                    }
+                } else {
+                    await saveCloudProfile();
+                }
+                updateAccountUI();
+                updateHUD();
+                return true;
+            } catch (e) {
+                console.warn('Failed to load cloud profile:', e);
+                return false;
+            }
+        }
+
+        async function saveCloudProfile() {
+            if (!cloud.ready || !cloud.db || !cloud.syncId) return;
+            try {
+                const dot = document.getElementById('cloud-sync-dot');
+                if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse';
+
+                const ref = getProfileDocRef(cloud.syncId);
+                await setDoc(ref, {
+                    syncId: cloud.syncId,
+                    nickname: cloud.nickname,
+                    bests: {
+                        '40L': state.bests['40L'] || null,
+                        'BLITZ': state.bests['BLITZ'] || 0,
+                        'ZEN': state.bests['ZEN'] || 0
+                    },
+                    handling: state.handling,
+                    keybinds: state.keybinds,
+                    zenAutoGravity: state.zenAutoGravity,
+                    updatedAt: Date.now()
+                }, { merge: true });
+
+                if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
+            } catch (e) {
+                console.warn('Failed to save cloud profile:', e);
+                const dot = document.getElementById('cloud-sync-dot');
+                if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-rose-500';
+            }
+        }
+
+        function subscribeLeaderboard() {
+            if (!cloud.ready || !cloud.db) return;
+            try {
+                const colRef = collection(cloud.db, 'artifacts', cloud.appId, 'public', 'data', 'tetris_profiles');
+                onSnapshot(colRef, (snapshot) => {
+                    const list = [];
+                    snapshot.forEach((docSnap) => {
+                        const d = docSnap.data();
+                        if (d && d.syncId) list.push(d);
+                    });
+                    cloud.leaderboardData = list;
+                    renderLeaderboardList();
+                }, (err) => {
+                    console.warn('Leaderboard snapshot error:', err);
+                });
+            } catch (e) {
+                console.warn('Leaderboard subscription error:', e);
+            }
+        }
+
+        function updateAccountUI() {
+            const headerNick = document.getElementById('header-nickname');
+            if (headerNick) headerNick.textContent = cloud.nickname;
+
+            const dispId = document.getElementById('display-user-id');
+            if (dispId) dispId.textContent = cloud.syncId || '생성 중...';
+
+            const inputNick = document.getElementById('input-nickname');
+            if (inputNick && document.activeElement !== inputNick) {
+                inputNick.value = cloud.nickname;
+            }
+
+            const c40 = document.getElementById('my-cloud-40L');
+            const cBlitz = document.getElementById('my-cloud-BLITZ');
+            const cZen = document.getElementById('my-cloud-ZEN');
+            if (c40) c40.textContent = state.bests['40L'] ? formatTime(state.bests['40L']) : '--';
+            if (cBlitz) cBlitz.textContent = state.bests['BLITZ'] ? Number(state.bests['BLITZ']).toLocaleString() : '--';
+            if (cZen) cZen.textContent = state.bests['ZEN'] ? Number(state.bests['ZEN']).toLocaleString() : '--';
+        }
+
+        function renderLeaderboardList() {
+            const container = document.getElementById('leaderboard-list');
+            if (!container) return;
+
+            const mode = cloud.activeLbTab || '40L';
+            const filtered = cloud.leaderboardData.filter((item) => {
+                if (!item.bests) return false;
+                if (mode === '40L') return typeof item.bests['40L'] === 'number' && item.bests['40L'] > 0;
+                if (mode === 'BLITZ') return typeof item.bests['BLITZ'] === 'number' && item.bests['BLITZ'] > 0;
+                return typeof item.bests['ZEN'] === 'number' && item.bests['ZEN'] > 0;
+            });
+
+            filtered.sort((a, b) => {
+                if (mode === '40L') return a.bests['40L'] - b.bests['40L'];
+                return b.bests[mode] - a.bests[mode];
+            });
+
+            const top = filtered.slice(0, 20);
+            if (top.length === 0) {
+                container.innerHTML = '<div class="text-center text-xs text-slate-500 py-8">아직 등록된 기록이 없습니다. 첫 기록의 주인공이 되어보세요!</div>';
+                return;
+            }
+
+            container.innerHTML = '';
+            top.forEach((entry, idx) => {
+                const isMe = entry.syncId === cloud.syncId;
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between px-3 py-2 rounded-xl border text-xs ' +
+                    (isMe ? 'bg-violet-600/20 border-violet-500/40' : 'bg-[#111118] border-white/5');
+
+                const valStr = mode === '40L'
+                    ? formatTime(entry.bests['40L'])
+                    : Number(entry.bests[mode]).toLocaleString() + ' pts';
+
+                const rankColor = idx === 0 ? 'text-amber-400' : idx === 1 ? 'text-slate-300' : idx === 2 ? 'text-amber-600' : 'text-slate-500';
+
+                row.innerHTML = `
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="font-mono-num font-black w-5 text-center ${rankColor}">#${idx + 1}</span>
+                        <div class="truncate">
+                            <span class="font-bold text-white">${escapeHtml(entry.nickname || 'Player')}</span>
+                            <span class="text-[10px] font-mono-num text-slate-500 ml-1.5">${escapeHtml(entry.syncId)}</span>
+                        </div>
+                    </div>
+                    <span class="font-mono-num font-extrabold text-emerald-300 shrink-0 ml-2">${valStr}</span>
+                `;
+                container.appendChild(row);
+            });
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        // Start Initialization
+        window.addEventListener('DOMContentLoaded', () => {
+            resizeCanvases();
+            syncHandlingSliders();
+            updateControlsGuideUI();
+            updateZenAutoButtonUI();
+            updateAccountUI();
+            updateHUD();
+            renderBoard();
+            renderHold();
+            renderNext();
+            initCloudAccount();
+            requestAnimationFrame(gameLoop);
+        });
+    </script>
+</body>
+</html>
