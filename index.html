@@ -580,7 +580,8 @@
             projectId: "rule-b2d99",
             storageBucket: "rule-b2d99.firebasestorage.app",
             messagingSenderId: "306539027142",
-            appId: "1:306539027142:web:aca83565cd998dac0e15c7"
+            appId: "1:306539027142:web:aca83565cd998dac0e15c7",
+            measurementId: "G-SCLDM8558M"
         };
 
         /**
@@ -657,8 +658,8 @@
             '1->2': [[0,0],[1,0],[1,1],[0,-2],[1,-2]],
             '2->1': [[0,0],[-1,0],[-1,-1],[0,2],[-1,2]],
             '2->3': [[0,0],[1,0],[1,-1],[0,2],[1,2]],
-            '3->2': [[0,0],[-1,0],[-1,1],[0,-2],[-1,-2]],
-            '3->0': [[0,0],[-1,0],[-1,1],[0,-2],[-1,-2]],
+            '3->2': [[0,0],[-1,0],[-1,1],[0,-2],[-1,2]],
+            '3->0': [[0,0],[-1,0],[-1,1],[0,-2],[-1,2]],
             '0->3': [[0,0],[1,0],[1,-1],[0,2],[1,2]],
             '0->2': [[0,0],[0,-1],[1,-1],[-1,-1],[1,0],[-1,0]],
             '2->0': [[0,0],[0,1],[-1,1],[1,1],[-1,0],[1,0]],
@@ -713,15 +714,13 @@
             restart:   '빠른 재시작'
         };
 
-        // Procedural Web Audio Synthesizer
         class SoundEngine {
             constructor() {
                 this.enabled = true;
                 this.ctx = null;
                 this.bgmPlaying = false;
-                this.noteIdx = 0; // 안전을 위해 속성 유지
+                this.noteIdx = 0;
 
-                // 볼륨 초기값 0.5 (50%)
                 const savedVol = localStorage.getItem('tetrio_solo_volume_v1');
                 this.globalVolume = savedVol !== null ? parseFloat(savedVol) : 0.5;
             }
@@ -734,7 +733,6 @@
                     this.ctx.resume();
                 }
             }
-            
             playTone(freq, type, duration, vol = 0.2, slideTo = null) {
                 if (!this.enabled || this.globalVolume <= 0) return;
                 this.init();
@@ -758,8 +756,6 @@
                 osc.start(now);
                 osc.stop(now + duration);
             }
-
-            // 하드 드롭 등의 타격감을 위한 백색 잡음(White Noise) 생성기
             playNoise(duration, vol = 0.2) {
                 if (!this.enabled || this.globalVolume <= 0) return;
                 this.init();
@@ -776,7 +772,6 @@
                 const noise = this.ctx.createBufferSource();
                 noise.buffer = buffer;
 
-                // 노이즈를 날카롭게 다듬는 하이패스 필터
                 const filter = this.ctx.createBiquadFilter();
                 filter.type = 'highpass';
                 filter.frequency.value = 1200;
@@ -791,57 +786,44 @@
 
                 noise.start(now);
             }
-            
             setVolume(val) {
                 this.globalVolume = val;
                 localStorage.setItem('tetrio_solo_volume_v1', val);
             }
-
-            // Tetr.io 스타일의 깔끔하고 현대적인 효과음 세트
-            move()     { this.playTone(600, 'sine', 0.02, 0.1, 300); } // 짧고 가벼운 틱
-            rotate()   { this.playTone(900, 'sine', 0.02, 0.12, 500); } // 이동보다 살짝 높은 틱
-            softDrop() { this.playTone(300, 'sine', 0.015, 0.05); } // 부드럽고 조용한 다다닥
-            
+            move()     { this.playTone(600, 'sine', 0.02, 0.1, 300); }
+            rotate()   { this.playTone(900, 'sine', 0.02, 0.12, 500); }
+            softDrop() { this.playTone(300, 'sine', 0.015, 0.05); }
             hardDrop() { 
-                // 묵직한 베이스 킥(저음) + 날카로운 스맥(노이즈) 조합으로 테트리오 특유의 타격감 재현
                 this.playTone(150, 'sine', 0.1, 0.35, 30); 
                 this.playNoise(0.08, 0.25);
             }
-            
-            hold()     { this.playTone(500, 'sine', 0.08, 0.15, 800); } // 휙 올라가는 소리
-            lock()     { this.playTone(200, 'triangle', 0.06, 0.15, 80); } // 묵직하게 고정되는 툭! 소리
-
+            hold()     { this.playTone(500, 'sine', 0.08, 0.15, 800); }
+            lock()     { this.playTone(200, 'triangle', 0.06, 0.15, 80); }
             clear(lines, isTSpin, combo) {
-                // 콤보가 쌓일수록 펜타토닉 스케일을 따라 음정이 영롱하게 올라감
                 const scale = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66, 1318.51, 1567.98, 1760.00];
                 const cIdx = Math.max(0, Math.min(combo, scale.length - 1));
                 const baseFreq = scale[cIdx];
 
                 if (lines >= 4 || isTSpin) {
-                    // 테트리스 / T-스핀: 화려한 메이저 화음(Chord)과 임팩트 노이즈
                     this.playTone(baseFreq, 'sine', 0.4, 0.4);
-                    this.playTone(baseFreq * 1.25, 'sine', 0.4, 0.3); // 3도음
-                    this.playTone(baseFreq * 1.5, 'sine', 0.4, 0.3);  // 5도음
-                    this.playTone(baseFreq * 2, 'sine', 0.4, 0.2);    // 옥타브
-                    this.playNoise(0.15, 0.15); // 약간의 폭발음 이펙트
+                    this.playTone(baseFreq * 1.25, 'sine', 0.4, 0.3);
+                    this.playTone(baseFreq * 1.5, 'sine', 0.4, 0.3);
+                    this.playTone(baseFreq * 2, 'sine', 0.4, 0.2);
+                    this.playNoise(0.15, 0.15);
                 } else {
-                    // 일반 줄 삭제: 맑고 영롱한 신스 벨(Synth Bell) 소리
                     this.playTone(baseFreq, 'sine', 0.3, 0.3);
-                    this.playTone(baseFreq * 2, 'sine', 0.2, 0.15); // 맑은 배음 추가
+                    this.playTone(baseFreq * 2, 'sine', 0.2, 0.15);
                 }
             }
-            
             countdown(go = false) {
                 if (go) {
                     this.playTone(880, 'sine', 0.4, 0.3);
-                    this.playTone(1760, 'sine', 0.2, 0.2); // 맑고 높은 삐-익!
+                    this.playTone(1760, 'sine', 0.2, 0.2);
                 } else {
-                    this.playTone(440, 'sine', 0.15, 0.2); // 짧은 삑!
+                    this.playTone(440, 'sine', 0.15, 0.2);
                 }
             }
-            
             win() {
-                // 클리어 시 부드럽고 세련된 승리 아르페지오
                 [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
                     setTimeout(() => {
                         this.playTone(f, 'sine', 0.4, 0.3);
@@ -849,24 +831,16 @@
                     }, i * 80);
                 });
             }
-            
             gameover() {
-                // 부드럽게 에너지가 꺼지며 추락하는 소리
                 this.playTone(300, 'sine', 0.6, 0.3, 40);
                 setTimeout(() => this.playTone(250, 'triangle', 0.5, 0.3, 30), 100);
             }
-            
-            startBGM() {
-                // 배경음악(BGM) 비활성화 유지
-            }
-            stopBGM() {
-                // 배경음악(BGM) 비활성화 유지
-            }
+            startBGM() {}
+            stopBGM() {}
         }
 
         const sfx = new SoundEngine();
 
-        // Load Saved Settings & Records
         function loadJSON(key, fallback) {
             try {
                 const raw = localStorage.getItem(key);
@@ -895,7 +869,6 @@
             return copy;
         })();
 
-        // Cloud & Sync Profile State
         const cloud = {
             ready: false,
             auth: null,
@@ -908,21 +881,19 @@
             activeLbTab: '40L'
         };
 
-        // Main Game State
         const state = {
-            mode: '40L',          // '40L' | 'BLITZ' | 'ZEN'
-            status: 'MENU',       // 'MENU' | 'COUNTDOWN' | 'PLAYING' | 'PAUSED' | 'FINISHED' | 'GAMEOVER'
+            mode: '40L',
+            status: 'MENU',
             pausedFrom: null,
             board: createEmptyBoard(),
             bag: [],
             nextQueue: [],
             holdPiece: null,
             canHold: true,
-            active: null,         // { type, rot, x, y }
+            active: null,
             lastMoveWasRotation: false,
             lastKickIndex: 0,
 
-            // Timing & Gravity
             elapsedMs: 0,
             countdownMs: 0,
             gravityAccum: 0,
@@ -930,7 +901,6 @@
             lockResets: 0,
             lowestY: 0,
 
-            // Metrics
             lines: 0,
             pieces: 0,
             score: 0,
@@ -943,12 +913,10 @@
             quads: 0,
             tspins: 0,
 
-            // Handling & Keybinds
             handling: loadJSON('tetrio_solo_handling_v1', DEFAULT_HANDLING),
             keybinds: savedKeybinds,
             bests: loadJSON('tetrio_solo_bests_v1', { '40L': null, 'BLITZ': 0, 'ZEN': 0 }),
 
-            // DAS / ARR / SDF Input Tracking
             input: {
                 left: false,
                 right: false,
@@ -959,19 +927,16 @@
                 sdfAccum: 0
             },
 
-            // Live Test Strip inside Settings Modal
             testStripPos: 4,
             rebindingAction: null,
             rebindingIndex: 0,
 
-            // Visual Effects
             particles: [],
             lineFlashRows: [],
             lineFlashTimer: 0,
             cellSize: 30
         };
 
-        // DOM References
         const boardCanvas = document.getElementById('board-canvas');
         const boardCtx = boardCanvas.getContext('2d');
         const holdCanvas = document.getElementById('hold-canvas');
@@ -1028,7 +993,7 @@
 
         function spawnPiece(typeOverride = null) {
             const type = typeOverride || popNextType();
-            const spawnX = type === 'O' ? 3 : (type === 'I' ? 3 : 3);
+            const spawnX = 3;
             const spawnY = BUFFER_ROWS - 2;
             state.active = {
                 type,
@@ -1239,7 +1204,6 @@
                 return;
             }
 
-            // Check Completed Lines
             const clearedRows = [];
             for (let r = 0; r < TOTAL_ROWS; r++) {
                 if (state.board[r].every((cell) => cell !== null)) {
@@ -1274,7 +1238,6 @@
                 if (linesCleared === 4) state.quads++;
                 if (tSpinType !== 'NONE') state.tspins++;
 
-                // Score Calculation
                 let basePts = 0;
                 let label = '';
                 let colorClass = 'text-white';
@@ -1306,7 +1269,6 @@
                 const lvMult = getEffectiveLevel();
                 state.score += basePts * lvMult;
 
-                // All Clear (Perfect Clear) Bonus
                 const isAllClear = state.board.every((row) => row.every((cell) => cell === null));
                 if (isAllClear) {
                     state.score += 3500 * lvMult;
@@ -1319,7 +1281,6 @@
                     setTimeout(() => showCallout(`${state.combo} COMBO`, 'text-amber-300'), 90);
                 }
 
-                // Level progression
                 if (state.mode === 'BLITZ') {
                     state.level = Math.min(20, Math.floor(state.lines / 5) + 1);
                 } else if (state.mode === 'ZEN' && state.zenAutoGravity) {
@@ -1333,7 +1294,6 @@
 
                 sfx.clear(linesCleared, tSpinType !== 'NONE', state.combo);
 
-                // Check 40L Completion
                 if (state.mode === '40L' && state.lines >= 40) {
                     state.status = 'FINISHED';
                     sfx.win();
@@ -1353,7 +1313,6 @@
                 sfx.lock();
             }
 
-            // Save live ZEN record if higher
             if (state.mode === 'ZEN' && state.score > (state.bests['ZEN'] || 0)) {
                 state.bests['ZEN'] = state.score;
                 localStorage.setItem('tetrio_solo_bests_v1', JSON.stringify(state.bests));
@@ -1371,7 +1330,6 @@
 
         function getGravityCellsPerSec() {
             const lv = getEffectiveLevel();
-            // Modern Guideline gravity curve (cells per second)
             const table = [
                 1.0, 1.3, 1.7, 2.2, 2.9,
                 3.8, 5.0, 6.6, 8.8, 11.8,
@@ -1424,7 +1382,6 @@
             });
         }
 
-        // Game Flow Controls
         function startNewGame(mode = state.mode) {
             sfx.stopBGM();
             sfx.noteIdx = 0;
@@ -1605,7 +1562,6 @@
             return `${mins}:${String(secs).padStart(2, '0')}.${String(hundredths).padStart(2, '0')}`;
         }
 
-        // Simulation Loop
         let lastFrameTime = performance.now();
 
         function gameLoop(now) {
@@ -1619,7 +1575,6 @@
         }
 
         function update(dt) {
-            // Update particles regardless of state
             for (let i = state.particles.length - 1; i >= 0; i--) {
                 const pt = state.particles[i];
                 pt.x += pt.vx * (dt / 1000);
@@ -1633,7 +1588,6 @@
                 state.lineFlashTimer = Math.max(0, state.lineFlashTimer - dt);
             }
 
-            // Live handling test strip inside settings modal
             if (!document.getElementById('settings-modal').classList.contains('hidden')) {
                 updateHandlingTestStrip(dt);
             }
@@ -1659,7 +1613,6 @@
 
             state.elapsedMs += dt;
 
-            // Blitz 2-minute limit check
             if (state.mode === 'BLITZ' && state.elapsedMs >= 120000) {
                 state.elapsedMs = 120000;
                 state.status = 'FINISHED';
@@ -1672,7 +1625,6 @@
 
             if (!state.active) return;
 
-            // 1. Horizontal DAS / ARR Handling
             const dir = state.input.lastDir;
             const holdingDir = (dir === -1 && state.input.left) || (dir === 1 && state.input.right);
             if (holdingDir) {
@@ -1690,7 +1642,6 @@
                 }
             }
 
-            // 2. Gravity & Soft Drop (SDF)
             const baseGrav = getGravityCellsPerSec();
             if (state.input.down) {
                 if (state.handling.sdf >= 41) {
@@ -1717,7 +1668,6 @@
                 }
             }
 
-            // 3. Ground Lock Delay
             const grounded = !isValidPosition(state.active.type, state.active.rot, state.active.x, state.active.y + 1);
             if (grounded) {
                 state.lockTimerMs += dt;
@@ -1771,7 +1721,6 @@
             if (lbl) lbl.textContent = `${state.testStripPos + 1} / 10`;
         }
 
-        // Rendering Functions
         function resizeCanvases() {
             const header = document.getElementById('top-header');
             const mobileCtrls = document.getElementById('mobile-controls');
@@ -1816,16 +1765,13 @@
                 ctx.fillStyle = col.fill;
                 ctx.fillRect(rx, ry, rw, rh);
 
-                // Top-left bevel highlight
                 ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
                 ctx.fillRect(rx, ry, rw, Math.max(2, size * 0.13));
                 ctx.fillRect(rx, ry, Math.max(2, size * 0.13), rh);
 
-                // Bottom-right shadow
                 ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
                 ctx.fillRect(rx, ry + rh - Math.max(2, size * 0.13), rw, Math.max(2, size * 0.13));
 
-                // Inner subtle border
                 ctx.strokeStyle = col.border;
                 ctx.lineWidth = 0.8;
                 ctx.strokeRect(rx + 0.5, ry + 0.5, rw - 1, rh - 1);
@@ -1840,7 +1786,6 @@
 
             boardCtx.clearRect(0, 0, w, h);
 
-            // Background Grid
             boardCtx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
             boardCtx.lineWidth = 1;
             for (let c = 1; c < COLS; c++) {
@@ -1858,7 +1803,6 @@
 
             if (state.status === 'PAUSED') return;
 
-            // Locked Stack
             if (state.board && state.board.length >= TOTAL_ROWS) {
                 for (let r = BUFFER_ROWS; r < TOTAL_ROWS; r++) {
                     const visR = r - BUFFER_ROWS;
@@ -1873,7 +1817,6 @@
                 }
             }
 
-            // Line Clear Flash
             if (state.lineFlashTimer > 0) {
                 boardCtx.save();
                 boardCtx.fillStyle = `rgba(255, 255, 255, ${(state.lineFlashTimer / 140) * 0.55})`;
@@ -1884,13 +1827,11 @@
                 boardCtx.restore();
             }
 
-            // Active Piece & Ghost
             if (state.active && (state.status === 'PLAYING' || state.status === 'COUNTDOWN')) {
                 const p = state.active;
                 const matrix = SHAPES[p.type][p.rot];
                 const ghostY = getGhostY();
 
-                // Ghost
                 if (ghostY > p.y) {
                     for (let r = 0; r < matrix.length; r++) {
                         for (let c = 0; c < matrix[r].length; c++) {
@@ -1903,7 +1844,6 @@
                     }
                 }
 
-                // Active Piece (with subtle lock-delay dimming)
                 const lockProgress = Math.min(state.lockTimerMs / LOCK_DELAY_MS, 1);
                 const pieceAlpha = 1 - lockProgress * 0.25;
                 for (let r = 0; r < matrix.length; r++) {
@@ -1917,7 +1857,6 @@
                 }
             }
 
-            // Particles
             state.particles.forEach((pt) => {
                 boardCtx.save();
                 boardCtx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
@@ -2046,7 +1985,6 @@
             }
         }
 
-        // Keybind Formatting & Matching
         function formatKeyCode(code) {
             const map = {
                 ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓',
@@ -2187,14 +2125,12 @@
             setTimeout(() => toast.classList.add('hidden'), 2500);
         }
 
-        // Keyboard Input Listeners
         window.addEventListener('keydown', (e) => {
             const tag = document.activeElement ? document.activeElement.tagName : '';
             if (tag === 'INPUT' || tag === 'TEXTAREA') return;
 
             const code = e.code;
 
-            // Key rebinding capture mode
             if (state.rebindingAction) {
                 e.preventDefault();
                 if (code !== 'Escape') {
@@ -2231,7 +2167,6 @@
 
             if (lbOpen) return;
 
-            // Allow testing DAS/ARR inside Settings Modal
             if (settingsOpen) {
                 if (matchesAction(code, 'moveLeft')) {
                     e.preventDefault();
@@ -2330,7 +2265,6 @@
             }
         });
 
-        // Mobile Touch Controls
         document.querySelectorAll('.touch-btn').forEach((btn) => {
             const action = btn.dataset.touch;
             btn.addEventListener('touchstart', (e) => {
@@ -2367,7 +2301,6 @@
             }, { passive: false });
         });
 
-        // UI Event Bindings
         document.querySelectorAll('.mode-btn').forEach((btn) => {
             btn.addEventListener('click', () => startNewGame(btn.dataset.mode));
         });
@@ -2392,7 +2325,6 @@
             openSettingsModal();
         });
 
-        // Sound Toggle
         document.getElementById('btn-sound').addEventListener('click', () => {
             sfx.enabled = !sfx.enabled;
             document.getElementById('icon-sound-on').classList.toggle('hidden', !sfx.enabled);
@@ -2405,7 +2337,6 @@
             }
         });
 
-        // ZEN Controls
         document.getElementById('zen-lv-down').addEventListener('click', () => {
             state.zenLevel = Math.max(1, state.zenLevel - 1);
             document.getElementById('zen-lv-val').textContent = state.zenLevel;
@@ -2421,7 +2352,6 @@
             saveCloudProfile();
         });
 
-        // Settings Modal
         function openSettingsModal() {
             if (state.status === 'PLAYING' || state.status === 'COUNTDOWN') {
                 pauseGame();
@@ -2464,7 +2394,7 @@
         });
         
         document.getElementById('input-volume').addEventListener('change', () => {
-            sfx.move(); // 볼륨 조절 완료 시 테스트 효과음 재생
+            sfx.move();
         });
 
         document.getElementById('input-das').addEventListener('input', (e) => {
@@ -2488,7 +2418,7 @@
             Object.keys(DEFAULT_KEYBINDS).forEach((k) => {
                 state.keybinds[k] = DEFAULT_KEYBINDS[k].slice();
             });
-            sfx.setVolume(0.5); // 볼륨 50% 초기화
+            sfx.setVolume(0.5);
             saveHandling();
             saveKeybinds();
             syncHandlingSliders();
@@ -2531,7 +2461,6 @@
             }
         });
 
-        // Account & Leaderboard Modal Events
         document.getElementById('btn-leaderboard').addEventListener('click', () => {
             if (state.status === 'PLAYING' || state.status === 'COUNTDOWN') pauseGame();
             updateAccountUI();
@@ -2613,7 +2542,6 @@
             });
         });
 
-        // Auto-pause on tab/window switch
         document.addEventListener('visibilitychange', () => {
             if (document.hidden && (state.status === 'PLAYING' || state.status === 'COUNTDOWN')) {
                 pauseGame();
@@ -2622,13 +2550,7 @@
 
         window.addEventListener('resize', resizeCanvases);
 
-        /**
-         * ============================================================================
-         * CLOUD ACCOUNT & FIRESTORE SYNC (DEVICE UNIQUE ID)
-         * ============================================================================
-         */
         async function initCloudAccount() {
-            // Ensure local syncId exists even before Firebase is configured
             let syncId = localStorage.getItem('tetris_sync_id_v1');
             if (!syncId) {
                 syncId = generateSyncId();
@@ -2875,7 +2797,6 @@
                 .replace(/"/g, '&quot;');
         }
 
-        // Start Initialization
         window.addEventListener('DOMContentLoaded', () => {
             resizeCanvases();
             syncHandlingSliders();
