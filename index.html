@@ -35,13 +35,17 @@
             flex-direction: column;
         }
 
+        .touch-btn {
+            touch-action: manipulation;
+        }
+
         .font-mono-num {
             font-family: 'JetBrains Mono', monospace;
             font-variant-numeric: tabular-nums;
         }
 
         .bg-tetrio-grid {
-            background-image: 
+            background-image:
                 radial-gradient(circle at 50% 35%, rgba(124, 77, 255, 0.08) 0%, transparent 60%),
                 linear-gradient(to right, rgba(255, 255, 255, 0.02) 1px, transparent 1px),
                 linear-gradient(to bottom, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
@@ -101,9 +105,31 @@
 </head>
 <body class="bg-tetrio-grid items-center justify-between">
 
+    <!-- Device Selection Modal (First Step, Not Saved to Cloud/ID) -->
+    <div id="device-select-modal" class="fixed inset-0 bg-[#08080d]/95 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div class="bg-[#14141e] border border-white/15 rounded-2xl w-full max-w-sm p-6 text-center shadow-2xl">
+            <div class="text-[11px] font-extrabold tracking-widest text-violet-400 uppercase mb-1">DEVICE MODE</div>
+            <h2 class="text-2xl font-black text-white mb-1.5">어디서 플레이하나요?</h2>
+            <p class="text-xs text-slate-400 mb-5">선택한 기기 기준으로 조작과 화면이 맞춰집니다. (계정·아이디에는 저장되지 않음)</p>
+
+            <div class="grid grid-cols-2 gap-3">
+                <button data-device="mobile" class="device-pick-btn p-4 rounded-xl bg-[#1b1b29] hover:bg-violet-600/25 border border-white/10 hover:border-violet-500/60 transition-all flex flex-col items-center gap-2 group">
+                    <span class="text-2xl">📱</span>
+                    <span class="text-sm font-black text-white group-hover:text-violet-300">모바일</span>
+                    <span class="text-[10px] text-slate-400">터치 패드 + DAS/ARR</span>
+                </button>
+                <button data-device="pc" class="device-pick-btn p-4 rounded-xl bg-[#1b1b29] hover:bg-cyan-500/20 border border-white/10 hover:border-cyan-400/60 transition-all flex flex-col items-center gap-2 group">
+                    <span class="text-2xl">⌨️</span>
+                    <span class="text-sm font-black text-white group-hover:text-cyan-300">PC</span>
+                    <span class="text-[10px] text-slate-400">키보드 + 단축키 가이드</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- Top Navigation Bar -->
     <header id="top-header" class="w-full max-w-6xl px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 border-b border-white/5 bg-[#0e0e14]/80 backdrop-blur-md z-20 shrink-0">
-        <div class="flex items-center gap-3">
+        <div class="flex items-center gap-2.5">
             <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-violet-600 to-indigo-600 flex items-center justify-center font-black text-white shadow-lg shadow-violet-600/30 text-sm tracking-tighter">
                 T
             </div>
@@ -112,6 +138,9 @@
                     TETRIS <span class="text-xs font-semibold px-2 py-0.5 rounded bg-violet-500/20 text-violet-300 border border-violet-500/30">SOLO</span>
                 </h1>
             </div>
+            <button id="btn-switch-device" title="모바일 / PC 다시 선택 (아이디 저장 안 됨)" class="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-bold text-slate-300 transition-colors">
+                <span id="device-badge-label">미선택</span>
+            </button>
         </div>
 
         <!-- Mode Selector Tabs -->
@@ -168,10 +197,9 @@
     <!-- Main Game Arena -->
     <main id="main-arena" class="flex-1 min-h-0 w-full max-w-5xl px-2 sm:px-6 py-2 flex flex-col items-center justify-center overflow-hidden">
         <div id="arena-columns" class="flex items-stretch justify-center gap-2.5 sm:gap-5 w-full max-h-full">
-            
+
             <!-- LEFT COLUMN: HOLD + STATS + CALLOUTS -->
             <div class="w-24 sm:w-44 flex flex-col justify-between min-h-0">
-                <!-- HOLD Box -->
                 <div class="bg-[#13131a]/90 border border-white/10 rounded-xl overflow-hidden shadow-lg shrink-0">
                     <div class="bg-[#1b1b26] px-2.5 sm:px-3 py-1 border-b border-white/5 flex items-center justify-between">
                         <span class="text-[10px] sm:text-xs font-extrabold tracking-widest text-slate-300">HOLD</span>
@@ -182,10 +210,8 @@
                     </div>
                 </div>
 
-                <!-- Combat Callout Zone -->
                 <div id="callout-container" class="my-1 flex-1 min-h-[44px] flex flex-col items-end justify-center text-right pr-1 pointer-events-none overflow-hidden"></div>
 
-                <!-- Live Telemetry Stats -->
                 <div class="bg-[#13131a]/90 border border-white/10 rounded-xl p-2 sm:p-3 flex flex-col gap-1.5 sm:gap-2 shadow-lg shrink-0">
                     <div>
                         <div id="stat-primary-label" class="text-[10px] sm:text-xs font-bold tracking-wider text-violet-400 uppercase">남은 라인</div>
@@ -230,13 +256,11 @@
                 <div id="board-wrapper" class="relative rounded-xl overflow-hidden bg-[#0a0a0e] border-2 border-white/15">
                     <canvas id="board-canvas"></canvas>
 
-                    <!-- Countdown Overlay -->
                     <div id="countdown-overlay" class="hidden absolute inset-0 bg-[#0a0a0e]/70 backdrop-blur-[2px] flex flex-col items-center justify-center z-10 pointer-events-none">
                         <div id="countdown-text" class="text-6xl sm:text-7xl font-black tracking-tighter text-white drop-shadow-[0_0_25px_rgba(124,77,255,0.9)]">3</div>
                         <div id="countdown-sub" class="text-xs font-bold tracking-widest text-violet-300 mt-2 uppercase">GET READY</div>
                     </div>
 
-                    <!-- Pause Overlay -->
                     <div id="pause-overlay" class="hidden absolute inset-0 bg-[#09090e]/95 backdrop-blur-xl flex flex-col items-center justify-center p-5 text-center z-20">
                         <div class="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 mb-3 shadow-lg shadow-amber-500/10">
                             <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
@@ -256,13 +280,15 @@
                             <button id="btn-pause-settings" class="w-full py-2.5 rounded-xl bg-[#191924] hover:bg-[#232333] border border-white/10 text-violet-300 font-bold text-xs sm:text-sm transition-colors">
                                 조작 설정
                             </button>
+                            <button id="btn-pause-device" class="w-full py-2.5 rounded-xl bg-[#191924] hover:bg-[#232333] border border-white/10 text-cyan-300 font-bold text-xs sm:text-sm transition-colors">
+                                모바일 / PC 변경
+                            </button>
                             <button id="btn-pause-menu" class="w-full py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 text-rose-300 font-bold text-xs sm:text-sm transition-colors">
                                 모드 선택
                             </button>
                         </div>
                     </div>
 
-                    <!-- Mode Select / Main Menu Overlay -->
                     <div id="menu-overlay" class="absolute inset-0 bg-[#0a0a10]/94 backdrop-blur-md flex flex-col items-center justify-center p-5 text-center z-20">
                         <div class="text-[11px] font-extrabold tracking-widest text-violet-400 uppercase mb-1">SELECT MODE TO START</div>
                         <h2 class="text-2xl sm:text-3xl font-black tracking-tight text-white mb-4">TETRIS</h2>
@@ -282,7 +308,6 @@
                         </div>
                     </div>
 
-                    <!-- Zen Mode Level Control Overlay Pill -->
                     <div id="zen-controls" class="hidden absolute top-2 left-2 right-2 flex items-center justify-between gap-1 bg-[#13131a]/90 backdrop-blur-md px-2.5 py-1.5 rounded-lg border border-white/10 text-[11px] z-10">
                         <div class="flex items-center gap-1">
                             <span class="font-extrabold text-violet-300">ZEN</span>
@@ -298,7 +323,6 @@
                         </div>
                     </div>
 
-                    <!-- Result Summary Overlay -->
                     <div id="result-overlay" class="hidden absolute inset-0 bg-[#0b0b10]/92 backdrop-blur-md flex flex-col items-center justify-center p-4 sm:p-6 text-center z-20">
                         <div id="result-badge" class="hidden mb-2 px-3 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/50 text-amber-300 text-[11px] font-extrabold tracking-widest uppercase">
                             ★ NEW PERSONAL BEST ★
@@ -350,7 +374,7 @@
                     </div>
                 </div>
 
-                <div id="controls-guide" class="hidden sm:flex flex-col gap-1 bg-[#13131a]/90 border border-white/10 rounded-xl p-2.5 text-[10px] text-slate-400 shadow-lg mt-2 shrink-0">
+                <div id="controls-guide" class="hidden flex-col gap-1 bg-[#13131a]/90 border border-white/10 rounded-xl p-2.5 text-[10px] text-slate-400 shadow-lg mt-2 shrink-0">
                     <div class="text-[10px] font-extrabold tracking-wider text-slate-300">CONTROLS</div>
                     <div class="flex justify-between"><span>양옆 이동</span><span id="guide-move" class="font-mono-num text-slate-200">← / →</span></div>
                     <div class="flex justify-between"><span>아래 이동</span><span id="guide-softDrop" class="font-mono-num text-slate-200">↓</span></div>
@@ -366,14 +390,15 @@
 
         </div>
 
-        <!-- Mobile Touch Controls -->
-        <div id="mobile-controls" class="sm:hidden w-full max-w-md mt-2 grid grid-cols-5 gap-1.5 px-1 shrink-0">
+        <!-- Mobile Touch Controls (Controlled by deviceType === 'mobile') -->
+        <div id="mobile-controls" class="hidden w-full max-w-md mt-2 grid grid-cols-5 gap-1.5 px-1 shrink-0">
             <button data-touch="left" class="touch-btn py-2.5 rounded-xl bg-[#191924] active:bg-violet-600 border border-white/10 font-bold text-base">◀</button>
             <button data-touch="down" class="touch-btn py-2.5 rounded-xl bg-[#191924] active:bg-violet-600 border border-white/10 font-bold text-base">▼</button>
             <button data-touch="right" class="touch-btn py-2.5 rounded-xl bg-[#191924] active:bg-violet-600 border border-white/10 font-bold text-base">▶</button>
-            <button data-touch="ccw" class="touch-btn py-2.5 rounded-xl bg-[#191924] active:bg-violet-600 border border-white/10 font-bold text-xs">↺ X/Z</button>
-            <button data-touch="cw" class="touch-btn py-2.5 rounded-xl bg-[#191924] active:bg-violet-600 border border-white/10 font-bold text-xs">↻ ↑</button>
-            <button data-touch="hold" class="touch-btn col-span-2 py-2.5 rounded-xl bg-[#191924] active:bg-amber-600 border border-white/10 font-bold text-xs">HOLD (C)</button>
+            <button data-touch="ccw" class="touch-btn py-2.5 rounded-xl bg-[#191924] active:bg-violet-600 border border-white/10 font-bold text-xs">↺</button>
+            <button data-touch="cw" class="touch-btn py-2.5 rounded-xl bg-[#191924] active:bg-violet-600 border border-white/10 font-bold text-xs">↻</button>
+            <button data-touch="hold" class="touch-btn py-2.5 rounded-xl bg-[#191924] active:bg-amber-600 border border-white/10 font-bold text-xs">HOLD</button>
+            <button data-touch="rot180" class="touch-btn py-2.5 rounded-xl bg-[#191924] active:bg-fuchsia-600 border border-white/10 font-bold text-xs">180°</button>
             <button data-touch="harddrop" class="touch-btn col-span-3 py-2.5 rounded-xl bg-violet-600/80 active:bg-violet-500 border border-violet-400/30 font-extrabold text-xs tracking-wider">HARD DROP</button>
         </div>
     </main>
@@ -393,7 +418,6 @@
                 </button>
             </div>
 
-            <!-- Settings Tabs -->
             <div class="px-5 pt-3 bg-[#181824] border-b border-white/10 flex gap-2 shrink-0">
                 <button id="tab-handling" class="px-3.5 py-2 text-xs font-extrabold border-b-2 border-violet-500 text-white transition-colors">
                     기본 설정 (볼륨 & 감도)
@@ -403,9 +427,7 @@
                 </button>
             </div>
 
-            <!-- Panel 1: Handling -->
             <div id="panel-handling" class="p-5 space-y-5 overflow-y-auto">
-                <!-- Volume Slider -->
                 <div class="pb-4 border-b border-white/10">
                     <div class="flex justify-between items-center mb-1.5">
                         <label class="text-xs font-extrabold text-slate-200">효과음 볼륨 (VOLUME)</label>
@@ -420,7 +442,7 @@
                         <span id="val-das" class="text-xs font-mono-num font-bold text-violet-400 bg-violet-500/15 px-2 py-0.5 rounded">167 ms (10.0F)</span>
                     </div>
                     <input type="range" id="input-das" min="10" max="300" step="1" value="167" class="w-full">
-                    <p class="text-[11px] text-slate-400 mt-1">좌/우 키를 꾹 눌렀을 때 연속 이동이 시작되기까지의 대기 시간입니다. (낮을수록 즉각 반응)</p>
+                    <p class="text-[11px] text-slate-400 mt-1">좌/우를 꾹 눌렀을 때 연속 이동이 시작되기까지의 대기 시간입니다.</p>
                 </div>
 
                 <div>
@@ -438,7 +460,7 @@
                         <span id="val-sdf" class="text-xs font-mono-num font-bold text-emerald-400 bg-emerald-500/15 px-2 py-0.5 rounded">20x</span>
                     </div>
                     <input type="range" id="input-sdf" min="5" max="41" step="1" value="20" class="w-full">
-                    <p class="text-[11px] text-slate-400 mt-1">아래 키를 누를 때 떨어지는 속도입니다. (최대치 41 = ∞ 즉시 바닥으로)</p>
+                    <p class="text-[11px] text-slate-400 mt-1">아래를 누를 때 떨어지는 속도입니다. (최대치 41 = ∞ 즉시 바닥으로)</p>
                 </div>
 
                 <div class="bg-[#0e0e15] border border-white/10 rounded-xl p-3">
@@ -450,13 +472,11 @@
                 </div>
             </div>
 
-            <!-- Panel 2: Keybinds -->
             <div id="panel-keybinds" class="hidden p-5 space-y-2 overflow-y-auto">
                 <p class="text-[11px] text-slate-400 mb-3">변경할 동작의 키 버튼을 클릭한 뒤, 원하는 키보드 키를 누르세요. (우측 <span class="text-slate-200 font-bold">+</span> 버튼으로 보조 키 추가 가능)</p>
                 <div id="keybind-list" class="space-y-2"></div>
             </div>
 
-            <!-- Footer -->
             <div class="px-5 py-3.5 bg-[#1c1c28] border-t border-white/10 flex flex-wrap items-center justify-between gap-2 shrink-0">
                 <div class="flex items-center gap-1.5">
                     <button id="btn-reset-settings" class="px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-bold transition-colors">
@@ -500,7 +520,6 @@
                 </button>
             </div>
 
-            <!-- Profile & Nickname Section -->
             <div class="p-4 bg-[#181824] border-b border-white/10 space-y-3 shrink-0">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div class="flex-1">
@@ -520,7 +539,6 @@
                         <button id="btn-copy-sync-id" class="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-[10px] font-bold text-white transition-colors">복사</button>
                     </div>
                 </div>
-                <!-- Link Another Device Code -->
                 <div>
                     <label class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block mb-1">다른 기기 계정 불러오기 (연동 코드 입력)</label>
                     <div class="flex gap-2">
@@ -531,7 +549,6 @@
                     </div>
                     <p id="link-status-msg" class="hidden text-[11px] font-bold mt-1.5"></p>
                 </div>
-                <!-- My Cloud Records Summary -->
                 <div class="grid grid-cols-3 gap-2 text-center">
                     <div class="bg-[#111118] p-2 rounded-lg border border-white/5">
                         <div class="text-[10px] font-bold text-violet-400">40 LINES</div>
@@ -548,14 +565,12 @@
                 </div>
             </div>
 
-            <!-- Leaderboard Mode Tabs -->
             <div class="px-5 pt-2.5 bg-[#15151f] border-b border-white/10 flex gap-2 shrink-0">
                 <button data-lb-mode="40L" class="lb-tab-btn px-3 py-1.5 text-xs font-extrabold border-b-2 border-violet-500 text-white">40 LINES TOP</button>
                 <button data-lb-mode="BLITZ" class="lb-tab-btn px-3 py-1.5 text-xs font-extrabold border-b-2 border-transparent text-slate-400 hover:text-white">BLITZ TOP</button>
                 <button data-lb-mode="ZEN" class="lb-tab-btn px-3 py-1.5 text-xs font-extrabold border-b-2 border-transparent text-slate-400 hover:text-white">ZEN TOP</button>
             </div>
 
-            <!-- Leaderboard List -->
             <div id="leaderboard-list" class="p-4 space-y-2 overflow-y-auto flex-1 min-h-[180px]">
                 <div class="text-center text-xs text-slate-500 py-8">Firebase 연결 시 실시간 랭킹이 표시됩니다.</div>
             </div>
@@ -567,28 +582,14 @@
         import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, doc, getDoc, setDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-        /**
-         * ============================================================================
-         * [사용자 Firebase 연동 설정 영역]
-         * 본인의 Firebase 콘솔 -> 프로젝트 설정 -> 웹 앱(firebaseConfig) 값을 아래에 붙여넣으세요.
-         * (비워두면 기본 내장 환경 설정을 자동으로 사용합니다.)
-         * ============================================================================
-         */
         const USER_FIREBASE_CONFIG = {
             apiKey: "AIzaSyDaA0PQtl4F4RPSrN_nb55cwnXi-mZYiEA",
             authDomain: "rule-b2d99.firebaseapp.com",
             projectId: "rule-b2d99",
             storageBucket: "rule-b2d99.firebasestorage.app",
             messagingSenderId: "306539027142",
-            appId: "1:306539027142:web:aca83565cd998dac0e15c7",
-            measurementId: "G-SCLDM8558M"
+            appId: "1:306539027142:web:aca83565cd998dac0e15c7"
         };
-
-        /**
-         * ============================================================================
-         * TETRIS SOLO EDITION - ENGINE & ARCHITECTURE
-         * ============================================================================
-         */
 
         const COLS = 10;
         const VISIBLE_ROWS = 20;
@@ -658,8 +659,8 @@
             '1->2': [[0,0],[1,0],[1,1],[0,-2],[1,-2]],
             '2->1': [[0,0],[-1,0],[-1,-1],[0,2],[-1,2]],
             '2->3': [[0,0],[1,0],[1,-1],[0,2],[1,2]],
-            '3->2': [[0,0],[-1,0],[-1,1],[0,-2],[-1,2]],
-            '3->0': [[0,0],[-1,0],[-1,1],[0,-2],[-1,2]],
+            '3->2': [[0,0],[-1,0],[-1,1],[0,-2],[-1,-2]],
+            '3->0': [[0,0],[-1,0],[-1,1],[0,-2],[-1,-2]],
             '0->3': [[0,0],[1,0],[1,-1],[0,2],[1,2]],
             '0->2': [[0,0],[0,-1],[1,-1],[-1,-1],[1,0],[-1,0]],
             '2->0': [[0,0],[0,1],[-1,1],[1,1],[-1,0],[1,0]],
@@ -682,11 +683,7 @@
             '3->1': [[0,0],[-1,0]]
         };
 
-        const DEFAULT_HANDLING = {
-            das: 167,
-            arr: 10,
-            sdf: 20
-        };
+        const DEFAULT_HANDLING = { das: 167, arr: 10, sdf: 20 };
 
         const DEFAULT_KEYBINDS = {
             moveLeft:  ['ArrowLeft'],
@@ -720,7 +717,6 @@
                 this.ctx = null;
                 this.bgmPlaying = false;
                 this.noteIdx = 0;
-
                 const savedVol = localStorage.getItem('tetrio_solo_volume_v1');
                 this.globalVolume = savedVol !== null ? parseFloat(savedVol) : 0.5;
             }
@@ -729,28 +725,20 @@
                     const AudioCtx = window.AudioContext || window.webkitAudioContext;
                     if (AudioCtx) this.ctx = new AudioCtx();
                 }
-                if (this.ctx && this.ctx.state === 'suspended') {
-                    this.ctx.resume();
-                }
+                if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
             }
             playTone(freq, type, duration, vol = 0.2, slideTo = null) {
                 if (!this.enabled || this.globalVolume <= 0) return;
                 this.init();
                 if (!this.ctx) return;
-
                 const now = this.ctx.currentTime;
                 const osc = this.ctx.createOscillator();
                 const gain = this.ctx.createGain();
                 osc.type = type;
                 osc.frequency.setValueAtTime(freq, now);
-                if (slideTo) {
-                    osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
-                }
-
-                const finalVol = vol * this.globalVolume;
-                gain.gain.setValueAtTime(finalVol, now);
+                if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+                gain.gain.setValueAtTime(vol * this.globalVolume, now);
                 gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-
                 osc.connect(gain);
                 gain.connect(this.ctx.destination);
                 osc.start(now);
@@ -760,30 +748,22 @@
                 if (!this.enabled || this.globalVolume <= 0) return;
                 this.init();
                 if (!this.ctx) return;
-
                 const now = this.ctx.currentTime;
                 const bufferSize = this.ctx.sampleRate * duration;
                 const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
                 const data = buffer.getChannelData(0);
-                for (let i = 0; i < bufferSize; i++) {
-                    data[i] = Math.random() * 2 - 1;
-                }
-
+                for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
                 const noise = this.ctx.createBufferSource();
                 noise.buffer = buffer;
-
                 const filter = this.ctx.createBiquadFilter();
                 filter.type = 'highpass';
                 filter.frequency.value = 1200;
-
                 const gain = this.ctx.createGain();
                 gain.gain.setValueAtTime(vol * this.globalVolume, now);
                 gain.gain.exponentialRampToValueAtTime(0.01, now + duration);
-
                 noise.connect(filter);
                 filter.connect(gain);
                 gain.connect(this.ctx.destination);
-
                 noise.start(now);
             }
             setVolume(val) {
@@ -793,17 +773,15 @@
             move()     { this.playTone(600, 'sine', 0.02, 0.1, 300); }
             rotate()   { this.playTone(900, 'sine', 0.02, 0.12, 500); }
             softDrop() { this.playTone(300, 'sine', 0.015, 0.05); }
-            hardDrop() { 
-                this.playTone(150, 'sine', 0.1, 0.35, 30); 
+            hardDrop() {
+                this.playTone(150, 'sine', 0.1, 0.35, 30);
                 this.playNoise(0.08, 0.25);
             }
             hold()     { this.playTone(500, 'sine', 0.08, 0.15, 800); }
             lock()     { this.playTone(200, 'triangle', 0.06, 0.15, 80); }
             clear(lines, isTSpin, combo) {
                 const scale = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66, 1318.51, 1567.98, 1760.00];
-                const cIdx = Math.max(0, Math.min(combo, scale.length - 1));
-                const baseFreq = scale[cIdx];
-
+                const baseFreq = scale[Math.max(0, Math.min(combo, scale.length - 1))];
                 if (lines >= 4 || isTSpin) {
                     this.playTone(baseFreq, 'sine', 0.4, 0.4);
                     this.playTone(baseFreq * 1.25, 'sine', 0.4, 0.3);
@@ -863,9 +841,7 @@
                 }
             } catch (e) {}
             const copy = {};
-            Object.keys(DEFAULT_KEYBINDS).forEach((k) => {
-                copy[k] = DEFAULT_KEYBINDS[k].slice();
-            });
+            Object.keys(DEFAULT_KEYBINDS).forEach((k) => { copy[k] = DEFAULT_KEYBINDS[k].slice(); });
             return copy;
         })();
 
@@ -882,6 +858,7 @@
         };
 
         const state = {
+            deviceType: sessionStorage.getItem('tetris_session_device_v1') || null, // 'mobile' | 'pc' | null
             mode: '40L',
             status: 'MENU',
             pausedFrom: null,
@@ -945,11 +922,35 @@
         const nextCtx = nextCanvas.getContext('2d');
         const boardWrapper = document.getElementById('board-wrapper');
 
+        function applyDeviceModeUI() {
+            const isMobile = state.deviceType === 'mobile';
+            const badge = document.getElementById('device-badge-label');
+            const mobileCtrls = document.getElementById('mobile-controls');
+            const guide = document.getElementById('controls-guide');
+
+            if (badge) {
+                badge.textContent = isMobile ? '📱 모바일' : state.deviceType === 'pc' ? '⌨️ PC' : '미선택';
+            }
+            if (mobileCtrls) {
+                mobileCtrls.classList.toggle('hidden', !isMobile);
+            }
+            if (guide) {
+                guide.classList.toggle('hidden', isMobile);
+                guide.classList.toggle('sm:flex', !isMobile);
+            }
+            resizeCanvases();
+        }
+
+        function setDeviceMode(device) {
+            state.deviceType = device === 'mobile' ? 'mobile' : 'pc';
+            sessionStorage.setItem('tetris_session_device_v1', state.deviceType);
+            document.getElementById('device-select-modal').classList.add('hidden');
+            applyDeviceModeUI();
+        }
+
         function createEmptyBoard() {
             const grid = [];
-            for (let r = 0; r < TOTAL_ROWS; r++) {
-                grid.push(new Array(COLS).fill(null));
-            }
+            for (let r = 0; r < TOTAL_ROWS; r++) grid.push(new Array(COLS).fill(null));
             return grid;
         }
 
@@ -961,9 +962,7 @@
                 types[i] = types[j];
                 types[j] = tmp;
             }
-            for (let i = 0; i < types.length; i++) {
-                state.bag.push(types[i]);
-            }
+            for (let i = 0; i < types.length; i++) state.bag.push(types[i]);
         }
 
         function popNextType() {
@@ -995,12 +994,7 @@
             const type = typeOverride || popNextType();
             const spawnX = 3;
             const spawnY = BUFFER_ROWS - 2;
-            state.active = {
-                type,
-                rot: 0,
-                x: spawnX,
-                y: spawnY
-            };
+            state.active = { type, rot: 0, x: spawnX, y: spawnY };
             state.lockTimerMs = 0;
             state.lockResets = 0;
             state.lowestY = spawnY;
@@ -1034,9 +1028,7 @@
         function getGhostY() {
             if (!state.active) return 0;
             let gy = state.active.y;
-            while (isValidPosition(state.active.type, state.active.rot, state.active.x, gy + 1)) {
-                gy++;
-            }
+            while (isValidPosition(state.active.type, state.active.rot, state.active.x, gy + 1)) gy++;
             return gy;
         }
 
@@ -1092,7 +1084,6 @@
             const newRot = (oldRot + dir + 4) % 4;
             const key = `${oldRot}->${newRot}`;
             const kicks = (p.type === 'I' ? I_KICKS[key] : JLSTZ_KICKS[key]) || [[0, 0]];
-
             for (let i = 0; i < kicks.length; i++) {
                 const kx = kicks[i][0];
                 const ky = kicks[i][1];
@@ -1144,45 +1135,28 @@
         function detectTSpin() {
             const p = state.active;
             if (!p || p.type !== 'T' || !state.lastMoveWasRotation) return 'NONE';
-
             const cx = p.x + 1;
             const cy = p.y + 1;
-            const corners = [
-                [cx - 1, cy - 1],
-                [cx + 1, cy - 1],
-                [cx - 1, cy + 1],
-                [cx + 1, cy + 1]
-            ];
+            const corners = [[cx - 1, cy - 1], [cx + 1, cy - 1], [cx - 1, cy + 1], [cx + 1, cy + 1]];
             let occupied = 0;
             const cornerOcc = corners.map(([x, y]) => {
                 const blocked = x < 0 || x >= COLS || y >= TOTAL_ROWS || (y >= 0 && state.board[y][x] !== null);
                 if (blocked) occupied++;
                 return blocked;
             });
-
             if (occupied < 3) return 'NONE';
-
-            const frontMap = {
-                0: [0, 1],
-                1: [1, 3],
-                2: [2, 3],
-                3: [0, 2]
-            };
+            const frontMap = { 0: [0, 1], 1: [1, 3], 2: [2, 3], 3: [0, 2] };
             const [f1, f2] = frontMap[p.rot];
-            if ((cornerOcc[f1] && cornerOcc[f2]) || state.lastKickIndex === 4) {
-                return 'TSPIN';
-            }
+            if ((cornerOcc[f1] && cornerOcc[f2]) || state.lastKickIndex === 4) return 'TSPIN';
             return 'MINI';
         }
 
         function lockActivePiece() {
             const p = state.active;
             if (!p) return;
-
             const tSpinType = detectTSpin();
             const matrix = SHAPES[p.type][p.rot];
             let aboveVisible = true;
-
             for (let r = 0; r < matrix.length; r++) {
                 for (let c = 0; c < matrix[r].length; c++) {
                     if (!matrix[r][c]) continue;
@@ -1194,58 +1168,36 @@
                     }
                 }
             }
-
             state.pieces++;
             state.canHold = true;
             renderHold();
-
-            if (aboveVisible) {
-                handleTopOut();
-                return;
-            }
+            if (aboveVisible) { handleTopOut(); return; }
 
             const clearedRows = [];
             for (let r = 0; r < TOTAL_ROWS; r++) {
-                if (state.board[r].every((cell) => cell !== null)) {
-                    clearedRows.push(r);
-                }
+                if (state.board[r].every((cell) => cell !== null)) clearedRows.push(r);
             }
-
             const linesCleared = clearedRows.length;
             if (linesCleared > 0) {
                 state.lineFlashRows = clearedRows.slice();
                 state.lineFlashTimer = 140;
                 spawnLineParticles(clearedRows);
-
-                for (let i = clearedRows.length - 1; i >= 0; i--) {
-                    state.board.splice(clearedRows[i], 1);
-                }
-                for (let i = 0; i < linesCleared; i++) {
-                    state.board.unshift(new Array(COLS).fill(null));
-                }
-
+                for (let i = clearedRows.length - 1; i >= 0; i--) state.board.splice(clearedRows[i], 1);
+                for (let i = 0; i < linesCleared; i++) state.board.unshift(new Array(COLS).fill(null));
                 state.lines += linesCleared;
                 state.combo++;
                 if (state.combo > state.maxCombo) state.maxCombo = state.combo;
-
                 const isDifficult = linesCleared === 4 || tSpinType !== 'NONE';
-                if (isDifficult) {
-                    state.b2b++;
-                } else {
-                    state.b2b = -1;
-                }
-
+                state.b2b = isDifficult ? state.b2b + 1 : -1;
                 if (linesCleared === 4) state.quads++;
                 if (tSpinType !== 'NONE') state.tspins++;
 
                 let basePts = 0;
                 let label = '';
                 let colorClass = 'text-white';
-
                 if (tSpinType === 'TSPIN') {
                     basePts = [400, 800, 1200, 1600][linesCleared] || 1600;
-                    const names = ['', 'T-SPIN SINGLE', 'T-SPIN DOUBLE', 'T-SPIN TRIPLE'];
-                    label = names[linesCleared] || 'T-SPIN';
+                    label = ['', 'T-SPIN SINGLE', 'T-SPIN DOUBLE', 'T-SPIN TRIPLE'][linesCleared] || 'T-SPIN';
                     colorClass = 'text-fuchsia-400';
                 } else if (tSpinType === 'MINI') {
                     basePts = [100, 200, 400][linesCleared] || 400;
@@ -1253,33 +1205,21 @@
                     colorClass = 'text-fuchsia-300';
                 } else {
                     basePts = [0, 100, 300, 500, 800][linesCleared] || 800;
-                    const names = ['', 'SINGLE', 'DOUBLE', 'TRIPLE', 'QUAD!'];
-                    label = names[linesCleared];
+                    label = ['', 'SINGLE', 'DOUBLE', 'TRIPLE', 'QUAD!'][linesCleared];
                     colorClass = linesCleared === 4 ? 'text-cyan-300' : 'text-slate-200';
                 }
-
-                if (state.b2b > 0 && isDifficult) {
-                    basePts = Math.floor(basePts * 1.5);
-                    label = `B2B ${label}`;
-                }
-                if (state.combo > 0) {
-                    basePts += 50 * state.combo;
-                }
-
+                if (state.b2b > 0 && isDifficult) { basePts = Math.floor(basePts * 1.5); label = `B2B ${label}`; }
+                if (state.combo > 0) basePts += 50 * state.combo;
                 const lvMult = getEffectiveLevel();
                 state.score += basePts * lvMult;
 
-                const isAllClear = state.board.every((row) => row.every((cell) => cell === null));
-                if (isAllClear) {
+                if (state.board.every((row) => row.every((cell) => cell === null))) {
                     state.score += 3500 * lvMult;
                     showCallout('ALL CLEAR!', 'text-amber-300');
                 } else {
                     showCallout(label, colorClass);
                 }
-
-                if (state.combo >= 1) {
-                    setTimeout(() => showCallout(`${state.combo} COMBO`, 'text-amber-300'), 90);
-                }
+                if (state.combo >= 1) setTimeout(() => showCallout(`${state.combo} COMBO`, 'text-amber-300'), 90);
 
                 if (state.mode === 'BLITZ') {
                     state.level = Math.min(20, Math.floor(state.lines / 5) + 1);
@@ -1291,7 +1231,6 @@
                         if (zVal) zVal.textContent = state.zenLevel;
                     }
                 }
-
                 sfx.clear(linesCleared, tSpinType !== 'NONE', state.combo);
 
                 if (state.mode === '40L' && state.lines >= 40) {
@@ -1302,14 +1241,8 @@
                 }
             } else {
                 state.combo = -1;
-                if (tSpinType === 'TSPIN') {
-                    state.score += 400 * getEffectiveLevel();
-                    state.tspins++;
-                    showCallout('T-SPIN', 'text-fuchsia-400');
-                } else if (tSpinType === 'MINI') {
-                    state.score += 100 * getEffectiveLevel();
-                    showCallout('T-SPIN MINI', 'text-fuchsia-300');
-                }
+                if (tSpinType === 'TSPIN') { state.score += 400 * getEffectiveLevel(); state.tspins++; showCallout('T-SPIN', 'text-fuchsia-400'); }
+                else if (tSpinType === 'MINI') { state.score += 100 * getEffectiveLevel(); showCallout('T-SPIN MINI', 'text-fuchsia-300'); }
                 sfx.lock();
             }
 
@@ -1318,7 +1251,6 @@
                 localStorage.setItem('tetrio_solo_bests_v1', JSON.stringify(state.bests));
                 saveCloudProfile();
             }
-
             spawnPiece();
         }
 
@@ -1330,12 +1262,7 @@
 
         function getGravityCellsPerSec() {
             const lv = getEffectiveLevel();
-            const table = [
-                1.0, 1.3, 1.7, 2.2, 2.9,
-                3.8, 5.0, 6.6, 8.8, 11.8,
-                15.8, 21.2, 28.5, 38.5, 52.0,
-                70.0, 95.0, 130.0, 180.0, 600.0
-            ];
+            const table = [1.0, 1.3, 1.7, 2.2, 2.9, 3.8, 5.0, 6.6, 8.8, 11.8, 15.8, 21.2, 28.5, 38.5, 52.0, 70.0, 95.0, 130.0, 180.0, 600.0];
             return table[Math.min(Math.max(lv, 1), 20) - 1];
         }
 
@@ -1347,20 +1274,14 @@
             el.className = `callout-anim text-xs sm:text-sm font-black tracking-wider drop-shadow ${colorClass}`;
             el.textContent = text;
             container.appendChild(el);
-            while (container.children.length > 3) {
-                container.removeChild(container.firstChild);
-            }
-            setTimeout(() => {
-                if (el.parentNode) el.parentNode.removeChild(el);
-            }, 1450);
+            while (container.children.length > 3) container.removeChild(container.firstChild);
+            setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 1450);
         }
 
         function triggerBoardShake() {
             if (!boardWrapper) return;
             boardWrapper.style.transform = 'translateY(3px)';
-            setTimeout(() => {
-                boardWrapper.style.transform = 'translateY(0px)';
-            }, 55);
+            setTimeout(() => { boardWrapper.style.transform = 'translateY(0px)'; }, 55);
         }
 
         function spawnLineParticles(rows) {
@@ -1392,12 +1313,10 @@
             state.holdPiece = null;
             state.canHold = true;
             state.active = null;
-
             state.elapsedMs = 0;
             state.gravityAccum = 0;
             state.lockTimerMs = 0;
             state.lockResets = 0;
-
             state.lines = 0;
             state.pieces = 0;
             state.score = 0;
@@ -1413,20 +1332,12 @@
             document.getElementById('menu-overlay').classList.add('hidden');
             document.getElementById('pause-overlay').classList.add('hidden');
             document.getElementById('result-overlay').classList.add('hidden');
-
-            const zenControls = document.getElementById('zen-controls');
-            if (mode === 'ZEN') {
-                zenControls.classList.remove('hidden');
-                document.getElementById('zen-lv-val').textContent = state.zenLevel;
-            } else {
-                zenControls.classList.add('hidden');
-            }
+            document.getElementById('zen-controls').classList.toggle('hidden', mode !== 'ZEN');
+            if (mode === 'ZEN') document.getElementById('zen-lv-val').textContent = state.zenLevel;
 
             refillBag();
             refillBag();
-            for (let i = 0; i < 5; i++) {
-                state.nextQueue.push(state.bag.shift());
-            }
+            for (let i = 0; i < 5; i++) state.nextQueue.push(state.bag.shift());
             renderHold();
             renderNext();
 
@@ -1438,8 +1349,7 @@
             } else {
                 state.status = 'COUNTDOWN';
                 state.countdownMs = 2100;
-                const cdOverlay = document.getElementById('countdown-overlay');
-                cdOverlay.classList.remove('hidden');
+                document.getElementById('countdown-overlay').classList.remove('hidden');
                 document.getElementById('countdown-text').textContent = '3';
                 document.getElementById('countdown-sub').textContent = 'GET READY';
                 sfx.countdown(false);
@@ -1455,6 +1365,7 @@
             state.input.left = false;
             state.input.right = false;
             state.input.down = false;
+            state.input.lastDir = 0;
             document.getElementById('countdown-overlay').classList.add('hidden');
             document.getElementById('pause-overlay').classList.remove('hidden');
         }
@@ -1462,15 +1373,10 @@
         function resumeGame() {
             if (state.status !== 'PAUSED') return;
             document.getElementById('pause-overlay').classList.add('hidden');
-            if (state.mode === 'ZEN') {
-                state.status = 'PLAYING';
-                sfx.startBGM();
-                return;
-            }
+            if (state.mode === 'ZEN') { state.status = 'PLAYING'; sfx.startBGM(); return; }
             state.status = 'COUNTDOWN';
             state.countdownMs = 1500;
-            const cdOverlay = document.getElementById('countdown-overlay');
-            cdOverlay.classList.remove('hidden');
+            document.getElementById('countdown-overlay').classList.remove('hidden');
             document.getElementById('countdown-text').textContent = '3';
             document.getElementById('countdown-sub').textContent = 'RESUMING';
             sfx.countdown(false);
@@ -1496,7 +1402,6 @@
             const subtitle = document.getElementById('result-subtitle');
             const mainLabel = document.getElementById('res-main-label');
             const mainVal = document.getElementById('res-main-val');
-
             let isNewBest = false;
 
             if (state.mode === '40L') {
@@ -1549,7 +1454,6 @@
             document.getElementById('res-pieces-lines').textContent = `${state.pieces} / ${state.lines}`;
             document.getElementById('res-combo').textContent = state.maxCombo;
             document.getElementById('res-specials').textContent = `${state.quads} / ${state.tspins}`;
-
             updateHUD();
             overlay.classList.remove('hidden');
         }
@@ -1563,14 +1467,11 @@
         }
 
         let lastFrameTime = performance.now();
-
         function gameLoop(now) {
             const dt = Math.min(now - lastFrameTime, 100);
             lastFrameTime = now;
-
             update(dt);
             renderBoard();
-
             requestAnimationFrame(gameLoop);
         }
 
@@ -1583,14 +1484,8 @@
                 pt.life -= dt;
                 if (pt.life <= 0) state.particles.splice(i, 1);
             }
-
-            if (state.lineFlashTimer > 0) {
-                state.lineFlashTimer = Math.max(0, state.lineFlashTimer - dt);
-            }
-
-            if (!document.getElementById('settings-modal').classList.contains('hidden')) {
-                updateHandlingTestStrip(dt);
-            }
+            if (state.lineFlashTimer > 0) state.lineFlashTimer = Math.max(0, state.lineFlashTimer - dt);
+            if (!document.getElementById('settings-modal').classList.contains('hidden')) updateHandlingTestStrip(dt);
 
             if (state.status === 'COUNTDOWN') {
                 const prevSec = Math.ceil(state.countdownMs / 700);
@@ -1610,7 +1505,6 @@
             }
 
             if (state.status !== 'PLAYING') return;
-
             state.elapsedMs += dt;
 
             if (state.mode === 'BLITZ' && state.elapsedMs >= 120000) {
@@ -1622,7 +1516,6 @@
                 updateHUD();
                 return;
             }
-
             if (!state.active) return;
 
             const dir = state.input.lastDir;
@@ -1651,33 +1544,24 @@
                     state.gravityAccum += sdSpeed * (dt / 1000);
                     while (state.gravityAccum >= 1) {
                         state.gravityAccum -= 1;
-                        if (!tryMove(0, 1, true)) {
-                            state.gravityAccum = 0;
-                            break;
-                        }
+                        if (!tryMove(0, 1, true)) { state.gravityAccum = 0; break; }
                     }
                 }
             } else {
                 state.gravityAccum += baseGrav * (dt / 1000);
                 while (state.gravityAccum >= 1) {
                     state.gravityAccum -= 1;
-                    if (!tryMove(0, 1, false)) {
-                        state.gravityAccum = 0;
-                        break;
-                    }
+                    if (!tryMove(0, 1, false)) { state.gravityAccum = 0; break; }
                 }
             }
 
             const grounded = !isValidPosition(state.active.type, state.active.rot, state.active.x, state.active.y + 1);
             if (grounded) {
                 state.lockTimerMs += dt;
-                if (state.lockTimerMs >= LOCK_DELAY_MS) {
-                    lockActivePiece();
-                }
+                if (state.lockTimerMs >= LOCK_DELAY_MS) lockActivePiece();
             } else {
                 state.lockTimerMs = 0;
             }
-
             updateHUD();
         }
 
@@ -1687,9 +1571,8 @@
             if (holdingDir) {
                 state.input.dasTimer += dt;
                 if (state.input.dasTimer >= state.handling.das) {
-                    if (state.handling.arr === 0) {
-                        state.testStripPos = dir === -1 ? 0 : 9;
-                    } else {
+                    if (state.handling.arr === 0) state.testStripPos = dir === -1 ? 0 : 9;
+                    else {
                         state.input.arrTimer += dt;
                         while (state.input.arrTimer >= state.handling.arr) {
                             state.input.arrTimer -= state.handling.arr;
@@ -1723,12 +1606,12 @@
 
         function resizeCanvases() {
             const header = document.getElementById('top-header');
+            const isMobile = state.deviceType === 'mobile';
             const mobileCtrls = document.getElementById('mobile-controls');
             const headerH = header ? header.offsetHeight : 56;
-            const mobileH = (mobileCtrls && window.innerWidth < 640) ? (mobileCtrls.offsetHeight + 12) : 0;
+            const mobileH = (mobileCtrls && isMobile) ? (mobileCtrls.offsetHeight + 12) : 0;
             const availH = Math.max(300, window.innerHeight - headerH - mobileH - 24);
-            const availW = Math.max(160, window.innerWidth - (window.innerWidth < 640 ? 215 : 400));
-
+            const availW = Math.max(160, window.innerWidth - (isMobile ? 215 : 400));
             const cs = Math.max(16, Math.min(Math.floor(availH / VISIBLE_ROWS), Math.floor(availW / COLS), 36));
             state.cellSize = cs;
 
@@ -1736,7 +1619,6 @@
             boardCanvas.height = VISIBLE_ROWS * cs;
             boardWrapper.style.width = `${COLS * cs + 4}px`;
             boardWrapper.style.height = `${VISIBLE_ROWS * cs + 4}px`;
-
             renderBoard();
             renderHold();
             renderNext();
@@ -1747,13 +1629,8 @@
             if (!col) return;
             ctx.save();
             ctx.globalAlpha = alpha;
-
             const pad = 1;
-            const rx = x + pad;
-            const ry = y + pad;
-            const rw = size - pad * 2;
-            const rh = size - pad * 2;
-
+            const rx = x + pad, ry = y + pad, rw = size - pad * 2, rh = size - pad * 2;
             if (isGhost) {
                 ctx.strokeStyle = col.fill;
                 ctx.lineWidth = 2;
@@ -1764,14 +1641,11 @@
             } else {
                 ctx.fillStyle = col.fill;
                 ctx.fillRect(rx, ry, rw, rh);
-
                 ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
                 ctx.fillRect(rx, ry, rw, Math.max(2, size * 0.13));
                 ctx.fillRect(rx, ry, Math.max(2, size * 0.13), rh);
-
                 ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
                 ctx.fillRect(rx, ry + rh - Math.max(2, size * 0.13), rw, Math.max(2, size * 0.13));
-
                 ctx.strokeStyle = col.border;
                 ctx.lineWidth = 0.8;
                 ctx.strokeRect(rx + 0.5, ry + 0.5, rw - 1, rh - 1);
@@ -1780,43 +1654,20 @@
         }
 
         function renderBoard() {
-            const cs = state.cellSize;
-            const w = boardCanvas.width;
-            const h = boardCanvas.height;
-
+            const cs = state.cellSize, w = boardCanvas.width, h = boardCanvas.height;
             boardCtx.clearRect(0, 0, w, h);
-
             boardCtx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
             boardCtx.lineWidth = 1;
-            for (let c = 1; c < COLS; c++) {
-                boardCtx.beginPath();
-                boardCtx.moveTo(c * cs, 0);
-                boardCtx.lineTo(c * cs, h);
-                boardCtx.stroke();
-            }
-            for (let r = 1; r < VISIBLE_ROWS; r++) {
-                boardCtx.beginPath();
-                boardCtx.moveTo(0, r * cs);
-                boardCtx.lineTo(w, r * cs);
-                boardCtx.stroke();
-            }
-
+            for (let c = 1; c < COLS; c++) { boardCtx.beginPath(); boardCtx.moveTo(c * cs, 0); boardCtx.lineTo(c * cs, h); boardCtx.stroke(); }
+            for (let r = 1; r < VISIBLE_ROWS; r++) { boardCtx.beginPath(); boardCtx.moveTo(0, r * cs); boardCtx.lineTo(w, r * cs); boardCtx.stroke(); }
             if (state.status === 'PAUSED') return;
 
-            if (state.board && state.board.length >= TOTAL_ROWS) {
-                for (let r = BUFFER_ROWS; r < TOTAL_ROWS; r++) {
-                    const visR = r - BUFFER_ROWS;
-                    const row = state.board[r];
-                    if (!row) continue;
-                    for (let c = 0; c < COLS; c++) {
-                        const cell = row[c];
-                        if (cell) {
-                            drawMino(boardCtx, c * cs, visR * cs, cs, cell, 1, false);
-                        }
-                    }
+            for (let r = BUFFER_ROWS; r < TOTAL_ROWS; r++) {
+                const visR = r - BUFFER_ROWS;
+                for (let c = 0; c < COLS; c++) {
+                    if (state.board[r][c]) drawMino(boardCtx, c * cs, visR * cs, cs, state.board[r][c], 1, false);
                 }
             }
-
             if (state.lineFlashTimer > 0) {
                 boardCtx.save();
                 boardCtx.fillStyle = `rgba(255, 255, 255, ${(state.lineFlashTimer / 140) * 0.55})`;
@@ -1826,37 +1677,22 @@
                 });
                 boardCtx.restore();
             }
-
             if (state.active && (state.status === 'PLAYING' || state.status === 'COUNTDOWN')) {
-                const p = state.active;
-                const matrix = SHAPES[p.type][p.rot];
-                const ghostY = getGhostY();
-
+                const p = state.active, matrix = SHAPES[p.type][p.rot], ghostY = getGhostY();
                 if (ghostY > p.y) {
-                    for (let r = 0; r < matrix.length; r++) {
-                        for (let c = 0; c < matrix[r].length; c++) {
-                            if (!matrix[r][c]) continue;
-                            const visR = ghostY + r - BUFFER_ROWS;
-                            if (visR >= 0) {
-                                drawMino(boardCtx, (p.x + c) * cs, visR * cs, cs, p.type, 1, true);
-                            }
-                        }
+                    for (let r = 0; r < matrix.length; r++) for (let c = 0; c < matrix[r].length; c++) {
+                        if (!matrix[r][c]) continue;
+                        const visR = ghostY + r - BUFFER_ROWS;
+                        if (visR >= 0) drawMino(boardCtx, (p.x + c) * cs, visR * cs, cs, p.type, 1, true);
                     }
                 }
-
-                const lockProgress = Math.min(state.lockTimerMs / LOCK_DELAY_MS, 1);
-                const pieceAlpha = 1 - lockProgress * 0.25;
-                for (let r = 0; r < matrix.length; r++) {
-                    for (let c = 0; c < matrix[r].length; c++) {
-                        if (!matrix[r][c]) continue;
-                        const visR = p.y + r - BUFFER_ROWS;
-                        if (visR >= -1) {
-                            drawMino(boardCtx, (p.x + c) * cs, visR * cs, cs, p.type, pieceAlpha, false);
-                        }
-                    }
+                const pieceAlpha = 1 - Math.min(state.lockTimerMs / LOCK_DELAY_MS, 1) * 0.25;
+                for (let r = 0; r < matrix.length; r++) for (let c = 0; c < matrix[r].length; c++) {
+                    if (!matrix[r][c]) continue;
+                    const visR = p.y + r - BUFFER_ROWS;
+                    if (visR >= -1) drawMino(boardCtx, (p.x + c) * cs, visR * cs, cs, p.type, pieceAlpha, false);
                 }
             }
-
             state.particles.forEach((pt) => {
                 boardCtx.save();
                 boardCtx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
@@ -1870,66 +1706,29 @@
             if (!type) return;
             const matrix = SHAPES[type][0];
             let minC = 4, maxC = 0, minR = 4, maxR = 0;
-            for (let r = 0; r < matrix.length; r++) {
-                for (let c = 0; c < matrix[r].length; c++) {
-                    if (matrix[r][c]) {
-                        if (c < minC) minC = c;
-                        if (c > maxC) maxC = c;
-                        if (r < minR) minR = r;
-                        if (r > maxR) maxR = r;
-                    }
+            for (let r = 0; r < matrix.length; r++) for (let c = 0; c < matrix[r].length; c++) {
+                if (matrix[r][c]) {
+                    minC = Math.min(minC, c); maxC = Math.max(maxC, c);
+                    minR = Math.min(minR, r); maxR = Math.max(maxR, r);
                 }
             }
-            const pw = (maxC - minC + 1) * cellSize;
-            const ph = (maxR - minR + 1) * cellSize;
-            const startX = centerX - pw / 2;
-            const startY = centerY - ph / 2;
-
-            for (let r = minR; r <= maxR; r++) {
-                for (let c = minC; c <= maxC; c++) {
-                    if (matrix[r][c]) {
-                        drawMino(
-                            ctx,
-                            startX + (c - minC) * cellSize,
-                            startY + (r - minR) * cellSize,
-                            cellSize,
-                            type,
-                            alpha,
-                            false
-                        );
-                    }
-                }
+            const startX = centerX - ((maxC - minC + 1) * cellSize) / 2;
+            const startY = centerY - ((maxR - minR + 1) * cellSize) / 2;
+            for (let r = minR; r <= maxR; r++) for (let c = minC; c <= maxC; c++) {
+                if (matrix[r][c]) drawMino(ctx, startX + (c - minC) * cellSize, startY + (r - minR) * cellSize, cellSize, type, alpha, false);
             }
         }
 
         function renderHold() {
             holdCtx.clearRect(0, 0, holdCanvas.width, holdCanvas.height);
-            if (!state.holdPiece) return;
-            drawMiniPiece(
-                holdCtx,
-                state.holdPiece,
-                holdCanvas.width / 2,
-                holdCanvas.height / 2,
-                22,
-                state.canHold ? 1 : 0.35
-            );
+            if (state.holdPiece) drawMiniPiece(holdCtx, state.holdPiece, holdCanvas.width / 2, holdCanvas.height / 2, 22, state.canHold ? 1 : 0.35);
         }
 
         function renderNext() {
             nextCtx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
             const slotH = nextCanvas.height / 5;
             for (let i = 0; i < 5; i++) {
-                const type = state.nextQueue[i];
-                if (type) {
-                    drawMiniPiece(
-                        nextCtx,
-                        type,
-                        nextCanvas.width / 2,
-                        slotH * i + slotH / 2,
-                        i === 0 ? 22 : 19,
-                        1
-                    );
-                }
+                if (state.nextQueue[i]) drawMiniPiece(nextCtx, state.nextQueue[i], nextCanvas.width / 2, slotH * i + slotH / 2, i === 0 ? 22 : 19, 1);
             }
         }
 
@@ -1938,7 +1737,6 @@
             const pVal = document.getElementById('stat-primary-value');
             const timeEl = document.getElementById('stat-time');
             const bestEl = document.getElementById('stat-best');
-
             if (state.mode === '40L') {
                 pLabel.textContent = '남은 라인';
                 pVal.textContent = Math.max(0, 40 - state.lines);
@@ -1946,8 +1744,7 @@
                 bestEl.textContent = state.bests['40L'] ? formatTime(state.bests['40L']) : '--';
             } else if (state.mode === 'BLITZ') {
                 pLabel.textContent = '남은 시간';
-                const rem = Math.max(0, 120000 - state.elapsedMs);
-                pVal.textContent = formatTime(rem);
+                pVal.textContent = formatTime(Math.max(0, 120000 - state.elapsedMs));
                 timeEl.textContent = `Lv.${state.level} (${state.lines}L)`;
                 bestEl.textContent = state.bests['BLITZ'] ? Number(state.bests['BLITZ']).toLocaleString() : '--';
             } else {
@@ -1956,7 +1753,6 @@
                 timeEl.textContent = formatTime(state.elapsedMs);
                 bestEl.textContent = state.bests['ZEN'] ? Number(state.bests['ZEN']).toLocaleString() : '--';
             }
-
             const secs = Math.max(state.elapsedMs / 1000, 0.01);
             document.getElementById('stat-pps').textContent = state.pieces > 0 ? (state.pieces / secs).toFixed(2) : '0.00';
             document.getElementById('stat-pieces').textContent = state.pieces;
@@ -1965,33 +1761,23 @@
 
         function updateModeTabsUI() {
             document.querySelectorAll('.mode-btn').forEach((btn) => {
-                if (btn.dataset.mode === state.mode) {
-                    btn.className = 'mode-btn px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all bg-violet-600 text-white shadow-md shadow-violet-600/25';
-                } else {
-                    btn.className = 'mode-btn px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-400 hover:text-white transition-all';
-                }
+                btn.className = btn.dataset.mode === state.mode
+                    ? 'mode-btn px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all bg-violet-600 text-white shadow-md shadow-violet-600/25'
+                    : 'mode-btn px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-400 hover:text-white transition-all';
             });
         }
 
         function updateZenAutoButtonUI() {
             const btn = document.getElementById('zen-auto-btn');
             if (!btn) return;
-            if (state.zenAutoGravity) {
-                btn.textContent = '가속 ON';
-                btn.className = 'px-1.5 py-0.5 rounded bg-emerald-500/25 border border-emerald-500/40 text-[10px] font-bold text-emerald-300 transition-colors';
-            } else {
-                btn.textContent = '가속 OFF';
-                btn.className = 'px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/20 text-[10px] font-bold text-slate-300 transition-colors';
-            }
+            btn.textContent = state.zenAutoGravity ? '가속 ON' : '가속 OFF';
+            btn.className = state.zenAutoGravity
+                ? 'px-1.5 py-0.5 rounded bg-emerald-500/25 border border-emerald-500/40 text-[10px] font-bold text-emerald-300 transition-colors'
+                : 'px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/20 text-[10px] font-bold text-slate-300 transition-colors';
         }
 
         function formatKeyCode(code) {
-            const map = {
-                ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓',
-                Space: 'SPACE', ShiftLeft: 'L-SHIFT', ShiftRight: 'R-SHIFT',
-                ControlLeft: 'L-CTRL', ControlRight: 'R-CTRL', AltLeft: 'L-ALT', AltRight: 'R-ALT',
-                Escape: 'ESC', Enter: 'ENTER', Backspace: 'BKSP', Tab: 'TAB'
-            };
+            const map = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Space: 'SPACE', ShiftLeft: 'L-SHIFT', ShiftRight: 'R-SHIFT', ControlLeft: 'L-CTRL', ControlRight: 'R-CTRL', AltLeft: 'L-ALT', AltRight: 'R-ALT', Escape: 'ESC', Enter: 'ENTER', Backspace: 'BKSP', Tab: 'TAB' };
             if (map[code]) return map[code];
             if (code.startsWith('Key')) return code.slice(3);
             if (code.startsWith('Digit')) return code.slice(5);
@@ -2005,16 +1791,10 @@
 
         function updateControlsGuideUI() {
             const moveEl = document.getElementById('guide-move');
-            if (moveEl) {
-                const l = state.keybinds.moveLeft.map(formatKeyCode).join('/');
-                const r = state.keybinds.moveRight.map(formatKeyCode).join('/');
-                moveEl.textContent = `${l} / ${r}`;
-            }
+            if (moveEl) moveEl.textContent = `${state.keybinds.moveLeft.map(formatKeyCode).join('/')} / ${state.keybinds.moveRight.map(formatKeyCode).join('/')}`;
             ['softDrop', 'hardDrop', 'rotateCW', 'rotateCCW', 'rotate180', 'hold', 'pause', 'restart'].forEach((act) => {
                 const el = document.getElementById(`guide-${act}`);
-                if (el && state.keybinds[act]) {
-                    el.textContent = state.keybinds[act].slice(0, 2).map(formatKeyCode).join(' / ');
-                }
+                if (el && state.keybinds[act]) el.textContent = state.keybinds[act].slice(0, 2).map(formatKeyCode).join(' / ');
             });
         }
 
@@ -2022,18 +1802,14 @@
             const container = document.getElementById('keybind-list');
             if (!container) return;
             container.innerHTML = '';
-
             Object.keys(KEYBIND_LABELS).forEach((action) => {
                 const row = document.createElement('div');
                 row.className = 'flex items-center justify-between bg-[#111118] border border-white/5 px-3 py-2 rounded-xl';
-
                 const label = document.createElement('span');
                 label.className = 'text-xs font-bold text-slate-200';
                 label.textContent = KEYBIND_LABELS[action];
-
                 const keysWrap = document.createElement('div');
                 keysWrap.className = 'flex items-center gap-1.5 flex-wrap justify-end';
-
                 const keys = state.keybinds[action] || [];
                 keys.forEach((code, idx) => {
                     const isListening = state.rebindingAction === action && state.rebindingIndex === idx;
@@ -2042,56 +1818,31 @@
                         ? 'px-2.5 py-1 rounded-lg bg-amber-500 text-black font-mono-num text-[11px] font-black animate-pulse'
                         : 'px-2.5 py-1 rounded-lg bg-[#1d1d2b] hover:bg-violet-600/30 border border-white/10 text-slate-200 font-mono-num text-[11px] font-bold transition-colors';
                     btn.textContent = isListening ? '키 입력...' : formatKeyCode(code);
-                    btn.onclick = () => {
-                        state.rebindingAction = action;
-                        state.rebindingIndex = idx;
-                        renderKeybindList();
-                    };
+                    btn.onclick = () => { state.rebindingAction = action; state.rebindingIndex = idx; renderKeybindList(); };
                     keysWrap.appendChild(btn);
-
                     if (keys.length > 1) {
                         const delBtn = document.createElement('button');
                         delBtn.className = 'text-[10px] text-slate-500 hover:text-rose-400 px-1';
                         delBtn.textContent = '×';
-                        delBtn.title = '보조 키 삭제';
-                        delBtn.onclick = () => {
-                            state.keybinds[action].splice(idx, 1);
-                            saveKeybinds();
-                            renderKeybindList();
-                        };
+                        delBtn.onclick = () => { state.keybinds[action].splice(idx, 1); saveKeybinds(); renderKeybindList(); };
                         keysWrap.appendChild(delBtn);
                     }
                 });
-
                 if (keys.length < 3) {
                     const addBtn = document.createElement('button');
                     addBtn.className = 'w-6 h-6 rounded-lg bg-white/5 hover:bg-white/15 text-slate-400 hover:text-white text-xs font-bold';
                     addBtn.textContent = '+';
-                    addBtn.title = '보조 키 추가';
-                    addBtn.onclick = () => {
-                        state.rebindingAction = action;
-                        state.rebindingIndex = keys.length;
-                        renderKeybindList();
-                    };
+                    addBtn.onclick = () => { state.rebindingAction = action; state.rebindingIndex = keys.length; renderKeybindList(); };
                     keysWrap.appendChild(addBtn);
                 }
-
                 row.appendChild(label);
                 row.appendChild(keysWrap);
                 container.appendChild(row);
             });
         }
 
-        function saveHandling() {
-            localStorage.setItem('tetrio_solo_handling_v1', JSON.stringify(state.handling));
-            saveCloudProfile();
-        }
-
-        function saveKeybinds() {
-            localStorage.setItem('tetrio_solo_keybinds_v1', JSON.stringify(state.keybinds));
-            updateControlsGuideUI();
-            saveCloudProfile();
-        }
+        function saveHandling() { localStorage.setItem('tetrio_solo_handling_v1', JSON.stringify(state.handling)); saveCloudProfile(); }
+        function saveKeybinds() { localStorage.setItem('tetrio_solo_keybinds_v1', JSON.stringify(state.keybinds)); updateControlsGuideUI(); saveCloudProfile(); }
 
         function syncHandlingSliders() {
             const dasIn = document.getElementById('input-das');
@@ -2099,21 +1850,16 @@
             const sdfIn = document.getElementById('input-sdf');
             const volIn = document.getElementById('input-volume');
             if (!dasIn) return;
-
             dasIn.value = state.handling.das;
             arrIn.value = state.handling.arr;
             sdfIn.value = state.handling.sdf;
-            
             if (volIn) {
                 const pct = Math.round(sfx.globalVolume * 100);
                 volIn.value = pct;
                 document.getElementById('val-volume').textContent = `${pct}%`;
             }
-
             document.getElementById('val-das').textContent = `${state.handling.das} ms (${(state.handling.das / 16.67).toFixed(1)}F)`;
-            document.getElementById('val-arr').textContent = state.handling.arr === 0
-                ? '0 ms (즉시 이동)'
-                : `${state.handling.arr} ms (${(state.handling.arr / 16.67).toFixed(1)}F)`;
+            document.getElementById('val-arr').textContent = state.handling.arr === 0 ? '0 ms (즉시 이동)' : `${state.handling.arr} ms (${(state.handling.arr / 16.67).toFixed(1)}F)`;
             document.getElementById('val-sdf').textContent = state.handling.sdf >= 41 ? '∞ (즉시 낙하)' : `${state.handling.sdf}x`;
         }
 
@@ -2125,21 +1871,31 @@
             setTimeout(() => toast.classList.add('hidden'), 2500);
         }
 
+        // Device selection buttons
+        document.querySelectorAll('.device-pick-btn').forEach((btn) => {
+            btn.addEventListener('click', () => setDeviceMode(btn.dataset.device));
+        });
+        document.getElementById('btn-switch-device').addEventListener('click', () => {
+            if (state.status === 'PLAYING' || state.status === 'COUNTDOWN') pauseGame();
+            document.getElementById('device-select-modal').classList.remove('hidden');
+        });
+        document.getElementById('btn-pause-device').addEventListener('click', () => {
+            document.getElementById('device-select-modal').classList.remove('hidden');
+        });
+
+        // Keyboard input
         window.addEventListener('keydown', (e) => {
+            if (state.deviceType === 'mobile') return;
             const tag = document.activeElement ? document.activeElement.tagName : '';
             if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-
             const code = e.code;
 
             if (state.rebindingAction) {
                 e.preventDefault();
                 if (code !== 'Escape') {
                     const list = state.keybinds[state.rebindingAction];
-                    if (state.rebindingIndex < list.length) {
-                        list[state.rebindingIndex] = code;
-                    } else {
-                        list.push(code);
-                    }
+                    if (state.rebindingIndex < list.length) list[state.rebindingIndex] = code;
+                    else list.push(code);
                     saveKeybinds();
                 }
                 state.rebindingAction = null;
@@ -2152,199 +1908,111 @@
 
             if (matchesAction(code, 'pause')) {
                 e.preventDefault();
-                if (settingsOpen) {
-                    document.getElementById('settings-modal').classList.add('hidden');
-                    return;
-                }
-                if (lbOpen) {
-                    document.getElementById('leaderboard-modal').classList.add('hidden');
-                    return;
-                }
+                if (settingsOpen) { document.getElementById('settings-modal').classList.add('hidden'); return; }
+                if (lbOpen) { document.getElementById('leaderboard-modal').classList.add('hidden'); return; }
                 if (state.status === 'PAUSED') resumeGame();
                 else if (state.status === 'PLAYING' || state.status === 'COUNTDOWN') pauseGame();
                 return;
             }
-
             if (lbOpen) return;
 
             if (settingsOpen) {
                 if (matchesAction(code, 'moveLeft')) {
                     e.preventDefault();
-                    if (!state.input.left) {
-                        state.input.left = true;
-                        state.input.lastDir = -1;
-                        state.input.dasTimer = 0;
-                        state.input.arrTimer = 0;
-                        state.testStripPos = Math.max(0, state.testStripPos - 1);
-                        renderHandlingTestStrip();
-                    }
+                    if (!state.input.left) { state.input.left = true; state.input.lastDir = -1; state.input.dasTimer = 0; state.input.arrTimer = 0; state.testStripPos = Math.max(0, state.testStripPos - 1); renderHandlingTestStrip(); }
                 } else if (matchesAction(code, 'moveRight')) {
                     e.preventDefault();
-                    if (!state.input.right) {
-                        state.input.right = true;
-                        state.input.lastDir = 1;
-                        state.input.dasTimer = 0;
-                        state.input.arrTimer = 0;
-                        state.testStripPos = Math.min(9, state.testStripPos + 1);
-                        renderHandlingTestStrip();
-                    }
+                    if (!state.input.right) { state.input.right = true; state.input.lastDir = 1; state.input.dasTimer = 0; state.input.arrTimer = 0; state.testStripPos = Math.min(9, state.testStripPos + 1); renderHandlingTestStrip(); }
                 }
                 return;
             }
 
-            if (matchesAction(code, 'restart') && state.status !== 'MENU') {
-                e.preventDefault();
-                startNewGame(state.mode);
-                return;
-            }
-
+            if (matchesAction(code, 'restart') && state.status !== 'MENU') { e.preventDefault(); startNewGame(state.mode); return; }
             if (matchesAction(code, 'moveLeft')) {
                 e.preventDefault();
-                if (!state.input.left) {
-                    state.input.left = true;
-                    state.input.lastDir = -1;
-                    state.input.dasTimer = 0;
-                    state.input.arrTimer = 0;
-                    tryMove(-1, 0);
-                }
+                if (!state.input.left) { state.input.left = true; state.input.lastDir = -1; state.input.dasTimer = 0; state.input.arrTimer = 0; tryMove(-1, 0); }
             } else if (matchesAction(code, 'moveRight')) {
                 e.preventDefault();
-                if (!state.input.right) {
-                    state.input.right = true;
-                    state.input.lastDir = 1;
-                    state.input.dasTimer = 0;
-                    state.input.arrTimer = 0;
-                    tryMove(1, 0);
-                }
+                if (!state.input.right) { state.input.right = true; state.input.lastDir = 1; state.input.dasTimer = 0; state.input.arrTimer = 0; tryMove(1, 0); }
             } else if (matchesAction(code, 'softDrop')) {
                 e.preventDefault();
-                if (!state.input.down) {
-                    state.input.down = true;
-                    tryMove(0, 1, true);
-                }
-            } else if (matchesAction(code, 'hardDrop')) {
-                e.preventDefault();
-                if (!e.repeat) hardDrop();
-            } else if (matchesAction(code, 'rotateCW')) {
-                e.preventDefault();
-                if (!e.repeat) tryRotate(1);
-            } else if (matchesAction(code, 'rotateCCW')) {
-                e.preventDefault();
-                if (!e.repeat) tryRotate(-1);
-            } else if (matchesAction(code, 'rotate180')) {
-                e.preventDefault();
-                if (!e.repeat) tryRotate(2);
-            } else if (matchesAction(code, 'hold')) {
-                e.preventDefault();
-                if (!e.repeat) holdCurrentPiece();
-            }
+                if (!state.input.down) { state.input.down = true; tryMove(0, 1, true); }
+            } else if (matchesAction(code, 'hardDrop')) { e.preventDefault(); if (!e.repeat) hardDrop(); }
+            else if (matchesAction(code, 'rotateCW')) { e.preventDefault(); if (!e.repeat) tryRotate(1); }
+            else if (matchesAction(code, 'rotateCCW')) { e.preventDefault(); if (!e.repeat) tryRotate(-1); }
+            else if (matchesAction(code, 'rotate180')) { e.preventDefault(); if (!e.repeat) tryRotate(2); }
+            else if (matchesAction(code, 'hold')) { e.preventDefault(); if (!e.repeat) holdCurrentPiece(); }
         });
 
         window.addEventListener('keyup', (e) => {
             const code = e.code;
             if (matchesAction(code, 'moveLeft')) {
                 state.input.left = false;
-                if (state.input.right) {
-                    state.input.lastDir = 1;
-                    state.input.dasTimer = 0;
-                    state.input.arrTimer = 0;
-                } else {
-                    state.input.lastDir = 0;
-                }
+                if (state.input.right) { state.input.lastDir = 1; state.input.dasTimer = 0; state.input.arrTimer = 0; }
+                else state.input.lastDir = 0;
             } else if (matchesAction(code, 'moveRight')) {
                 state.input.right = false;
-                if (state.input.left) {
-                    state.input.lastDir = -1;
-                    state.input.dasTimer = 0;
-                    state.input.arrTimer = 0;
-                } else {
-                    state.input.lastDir = 0;
-                }
+                if (state.input.left) { state.input.lastDir = -1; state.input.dasTimer = 0; state.input.arrTimer = 0; }
+                else state.input.lastDir = 0;
             } else if (matchesAction(code, 'softDrop')) {
                 state.input.down = false;
             }
         });
 
+        // Mobile Touch Controls (with DAS/ARR + 180°)
         document.querySelectorAll('.touch-btn').forEach((btn) => {
             const action = btn.dataset.touch;
             btn.addEventListener('touchstart', (e) => {
                 e.preventDefault();
                 if (action === 'left') {
-                    state.input.left = true;
-                    state.input.lastDir = -1;
-                    state.input.dasTimer = 0;
-                    tryMove(-1, 0);
+                    state.input.left = true; state.input.lastDir = -1; state.input.dasTimer = 0; state.input.arrTimer = 0; tryMove(-1, 0);
                 } else if (action === 'right') {
-                    state.input.right = true;
-                    state.input.lastDir = 1;
-                    state.input.dasTimer = 0;
-                    tryMove(1, 0);
+                    state.input.right = true; state.input.lastDir = 1; state.input.dasTimer = 0; state.input.arrTimer = 0; tryMove(1, 0);
                 } else if (action === 'down') {
-                    state.input.down = true;
-                    tryMove(0, 1, true);
-                } else if (action === 'cw') {
-                    tryRotate(1);
-                } else if (action === 'ccw') {
-                    tryRotate(-1);
-                } else if (action === 'hold') {
-                    holdCurrentPiece();
-                } else if (action === 'harddrop') {
-                    hardDrop();
-                }
+                    state.input.down = true; tryMove(0, 1, true);
+                } else if (action === 'cw') tryRotate(1);
+                else if (action === 'ccw') tryRotate(-1);
+                else if (action === 'rot180') tryRotate(2);
+                else if (action === 'hold') holdCurrentPiece();
+                else if (action === 'harddrop') hardDrop();
             }, { passive: false });
 
             btn.addEventListener('touchend', (e) => {
                 e.preventDefault();
-                if (action === 'left') state.input.left = false;
-                if (action === 'right') state.input.right = false;
-                if (action === 'down') state.input.down = false;
+                if (action === 'left') {
+                    state.input.left = false;
+                    if (state.input.right) { state.input.lastDir = 1; state.input.dasTimer = 0; state.input.arrTimer = 0; }
+                    else state.input.lastDir = 0;
+                } else if (action === 'right') {
+                    state.input.right = false;
+                    if (state.input.left) { state.input.lastDir = -1; state.input.dasTimer = 0; state.input.arrTimer = 0; }
+                    else state.input.lastDir = 0;
+                } else if (action === 'down') {
+                    state.input.down = false;
+                }
             }, { passive: false });
         });
 
-        document.querySelectorAll('.mode-btn').forEach((btn) => {
-            btn.addEventListener('click', () => startNewGame(btn.dataset.mode));
-        });
-
-        document.querySelectorAll('.menu-mode-btn').forEach((btn) => {
-            btn.addEventListener('click', () => startNewGame(btn.dataset.selectMode));
-        });
-
+        document.querySelectorAll('.mode-btn').forEach((btn) => btn.addEventListener('click', () => startNewGame(btn.dataset.mode)));
+        document.querySelectorAll('.menu-mode-btn').forEach((btn) => btn.addEventListener('click', () => startNewGame(btn.dataset.selectMode)));
         document.getElementById('btn-play-again').addEventListener('click', () => startNewGame(state.mode));
-        document.getElementById('btn-restart').addEventListener('click', () => {
-            if (state.status !== 'MENU') startNewGame(state.mode);
-        });
-
-        document.getElementById('btn-pause').addEventListener('click', () => {
-            if (state.status === 'PAUSED') resumeGame();
-            else if (state.status === 'PLAYING' || state.status === 'COUNTDOWN') pauseGame();
-        });
+        document.getElementById('btn-restart').addEventListener('click', () => { if (state.status !== 'MENU') startNewGame(state.mode); });
+        document.getElementById('btn-pause').addEventListener('click', () => { if (state.status === 'PAUSED') resumeGame(); else if (state.status === 'PLAYING' || state.status === 'COUNTDOWN') pauseGame(); });
         document.getElementById('btn-resume').addEventListener('click', resumeGame);
         document.getElementById('btn-pause-restart').addEventListener('click', () => startNewGame(state.mode));
         document.getElementById('btn-pause-menu').addEventListener('click', returnToMenu);
-        document.getElementById('btn-pause-settings').addEventListener('click', () => {
-            openSettingsModal();
-        });
+        document.getElementById('btn-pause-settings').addEventListener('click', openSettingsModal);
 
         document.getElementById('btn-sound').addEventListener('click', () => {
             sfx.enabled = !sfx.enabled;
             document.getElementById('icon-sound-on').classList.toggle('hidden', !sfx.enabled);
             document.getElementById('icon-sound-off').classList.toggle('hidden', sfx.enabled);
-            
-            if (sfx.enabled && state.status === 'PLAYING') {
-                sfx.startBGM();
-            } else {
-                sfx.stopBGM();
-            }
+            if (sfx.enabled && state.status === 'PLAYING') sfx.startBGM();
+            else sfx.stopBGM();
         });
 
-        document.getElementById('zen-lv-down').addEventListener('click', () => {
-            state.zenLevel = Math.max(1, state.zenLevel - 1);
-            document.getElementById('zen-lv-val').textContent = state.zenLevel;
-        });
-        document.getElementById('zen-lv-up').addEventListener('click', () => {
-            state.zenLevel = Math.min(20, state.zenLevel + 1);
-            document.getElementById('zen-lv-val').textContent = state.zenLevel;
-        });
+        document.getElementById('zen-lv-down').addEventListener('click', () => { state.zenLevel = Math.max(1, state.zenLevel - 1); document.getElementById('zen-lv-val').textContent = state.zenLevel; });
+        document.getElementById('zen-lv-up').addEventListener('click', () => { state.zenLevel = Math.min(20, state.zenLevel + 1); document.getElementById('zen-lv-val').textContent = state.zenLevel; });
         document.getElementById('zen-auto-btn').addEventListener('click', () => {
             state.zenAutoGravity = !state.zenAutoGravity;
             localStorage.setItem('tetrio_solo_zen_auto_v1', state.zenAutoGravity ? '1' : '0');
@@ -2353,24 +2021,15 @@
         });
 
         function openSettingsModal() {
-            if (state.status === 'PLAYING' || state.status === 'COUNTDOWN') {
-                pauseGame();
-            }
+            if (state.status === 'PLAYING' || state.status === 'COUNTDOWN') pauseGame();
             syncHandlingSliders();
             renderKeybindList();
             renderHandlingTestStrip();
             document.getElementById('settings-modal').classList.remove('hidden');
         }
-
         document.getElementById('btn-settings').addEventListener('click', openSettingsModal);
-        document.getElementById('btn-close-settings').addEventListener('click', () => {
-            state.rebindingAction = null;
-            document.getElementById('settings-modal').classList.add('hidden');
-        });
-        document.getElementById('btn-save-settings').addEventListener('click', () => {
-            state.rebindingAction = null;
-            document.getElementById('settings-modal').classList.add('hidden');
-        });
+        document.getElementById('btn-close-settings').addEventListener('click', () => { state.rebindingAction = null; document.getElementById('settings-modal').classList.add('hidden'); });
+        document.getElementById('btn-save-settings').addEventListener('click', () => { state.rebindingAction = null; document.getElementById('settings-modal').classList.add('hidden'); });
 
         document.getElementById('tab-handling').addEventListener('click', () => {
             document.getElementById('tab-handling').className = 'px-3.5 py-2 text-xs font-extrabold border-b-2 border-violet-500 text-white transition-colors';
@@ -2378,7 +2037,6 @@
             document.getElementById('panel-handling').classList.remove('hidden');
             document.getElementById('panel-keybinds').classList.add('hidden');
         });
-
         document.getElementById('tab-keybinds').addEventListener('click', () => {
             document.getElementById('tab-keybinds').className = 'px-3.5 py-2 text-xs font-extrabold border-b-2 border-violet-500 text-white transition-colors';
             document.getElementById('tab-handling').className = 'px-3.5 py-2 text-xs font-extrabold border-b-2 border-transparent text-slate-400 hover:text-white transition-colors';
@@ -2387,73 +2045,32 @@
             renderKeybindList();
         });
 
-        document.getElementById('input-volume').addEventListener('input', (e) => {
-            const vol = parseInt(e.target.value, 10);
-            sfx.setVolume(vol / 100);
-            document.getElementById('val-volume').textContent = `${vol}%`;
-        });
-        
-        document.getElementById('input-volume').addEventListener('change', () => {
-            sfx.move();
-        });
-
-        document.getElementById('input-das').addEventListener('input', (e) => {
-            state.handling.das = parseInt(e.target.value, 10);
-            syncHandlingSliders();
-            saveHandling();
-        });
-        document.getElementById('input-arr').addEventListener('input', (e) => {
-            state.handling.arr = parseInt(e.target.value, 10);
-            syncHandlingSliders();
-            saveHandling();
-        });
-        document.getElementById('input-sdf').addEventListener('input', (e) => {
-            state.handling.sdf = parseInt(e.target.value, 10);
-            syncHandlingSliders();
-            saveHandling();
-        });
+        document.getElementById('input-volume').addEventListener('input', (e) => { const vol = parseInt(e.target.value, 10); sfx.setVolume(vol / 100); document.getElementById('val-volume').textContent = `${vol}%`; });
+        document.getElementById('input-volume').addEventListener('change', () => sfx.move());
+        document.getElementById('input-das').addEventListener('input', (e) => { state.handling.das = parseInt(e.target.value, 10); syncHandlingSliders(); saveHandling(); });
+        document.getElementById('input-arr').addEventListener('input', (e) => { state.handling.arr = parseInt(e.target.value, 10); syncHandlingSliders(); saveHandling(); });
+        document.getElementById('input-sdf').addEventListener('input', (e) => { state.handling.sdf = parseInt(e.target.value, 10); syncHandlingSliders(); saveHandling(); });
 
         document.getElementById('btn-reset-settings').addEventListener('click', () => {
             Object.assign(state.handling, DEFAULT_HANDLING);
-            Object.keys(DEFAULT_KEYBINDS).forEach((k) => {
-                state.keybinds[k] = DEFAULT_KEYBINDS[k].slice();
-            });
+            Object.keys(DEFAULT_KEYBINDS).forEach((k) => { state.keybinds[k] = DEFAULT_KEYBINDS[k].slice(); });
             sfx.setVolume(0.5);
-            saveHandling();
-            saveKeybinds();
-            syncHandlingSliders();
-            renderKeybindList();
+            saveHandling(); saveKeybinds(); syncHandlingSliders(); renderKeybindList();
             showSettingsToast('감도 및 키 설정이 기본값으로 초기화되었습니다.');
         });
 
         document.getElementById('btn-export-settings').addEventListener('click', () => {
-            const payload = btoa(encodeURIComponent(JSON.stringify({
-                h: state.handling,
-                k: state.keybinds
-            })));
-            const temp = document.createElement('textarea');
-            temp.value = payload;
-            document.body.appendChild(temp);
-            temp.select();
-            document.execCommand('copy');
-            document.body.removeChild(temp);
+            const payload = btoa(encodeURIComponent(JSON.stringify({ h: state.handling, k: state.keybinds })));
+            navigator.clipboard?.writeText(payload).catch(() => {});
             showSettingsToast('설정 코드가 클립보드에 복사되었습니다!');
         });
-
-        document.getElementById('btn-import-settings').addEventListener('click', () => {
-            document.getElementById('import-box').classList.toggle('hidden');
-        });
-
+        document.getElementById('btn-import-settings').addEventListener('click', () => document.getElementById('import-box').classList.toggle('hidden'));
         document.getElementById('btn-apply-import').addEventListener('click', () => {
             try {
-                const raw = document.getElementById('import-code-input').value.trim();
-                const parsed = JSON.parse(decodeURIComponent(atob(raw)));
+                const parsed = JSON.parse(decodeURIComponent(atob(document.getElementById('import-code-input').value.trim())));
                 if (parsed.h) Object.assign(state.handling, parsed.h);
                 if (parsed.k) Object.assign(state.keybinds, parsed.k);
-                saveHandling();
-                saveKeybinds();
-                syncHandlingSliders();
-                renderKeybindList();
+                saveHandling(); saveKeybinds(); syncHandlingSliders(); renderKeybindList();
                 document.getElementById('import-box').classList.add('hidden');
                 showSettingsToast('설정을 성공적으로 불러왔습니다!');
             } catch (err) {
@@ -2463,14 +2080,10 @@
 
         document.getElementById('btn-leaderboard').addEventListener('click', () => {
             if (state.status === 'PLAYING' || state.status === 'COUNTDOWN') pauseGame();
-            updateAccountUI();
-            renderLeaderboardList();
+            updateAccountUI(); renderLeaderboardList();
             document.getElementById('leaderboard-modal').classList.remove('hidden');
         });
-
-        document.getElementById('btn-close-leaderboard').addEventListener('click', () => {
-            document.getElementById('leaderboard-modal').classList.add('hidden');
-        });
+        document.getElementById('btn-close-leaderboard').addEventListener('click', () => document.getElementById('leaderboard-modal').classList.add('hidden'));
 
         document.getElementById('btn-save-nickname').addEventListener('click', async () => {
             const val = document.getElementById('input-nickname').value.trim();
@@ -2484,12 +2097,7 @@
 
         document.getElementById('btn-copy-sync-id').addEventListener('click', () => {
             if (!cloud.syncId) return;
-            const temp = document.createElement('textarea');
-            temp.value = cloud.syncId;
-            document.body.appendChild(temp);
-            temp.select();
-            document.execCommand('copy');
-            document.body.removeChild(temp);
+            navigator.clipboard?.writeText(cloud.syncId).catch(() => {});
             const btn = document.getElementById('btn-copy-sync-id');
             btn.textContent = '복사됨!';
             setTimeout(() => { btn.textContent = '복사'; }, 1500);
@@ -2499,17 +2107,14 @@
             const code = document.getElementById('input-link-sync-id').value.trim().toUpperCase();
             const msgEl = document.getElementById('link-status-msg');
             if (!code) return;
-
             if (!cloud.ready || !cloud.db) {
                 msgEl.textContent = '먼저 상단 스크립트의 USER_FIREBASE_CONFIG에 Firebase 설정을 연결해주세요.';
                 msgEl.className = 'text-[11px] font-bold mt-1.5 text-amber-400';
                 msgEl.classList.remove('hidden');
                 return;
             }
-
             try {
-                const ref = getProfileDocRef(code);
-                const snap = await getDoc(ref);
+                const snap = await getDoc(getProfileDocRef(code));
                 if (!snap.exists()) {
                     msgEl.textContent = '존재하지 않는 연동 코드입니다. 코드를 다시 확인해주세요.';
                     msgEl.className = 'text-[11px] font-bold mt-1.5 text-rose-400';
@@ -2534,71 +2139,38 @@
             btn.addEventListener('click', () => {
                 cloud.activeLbTab = btn.dataset.lbMode;
                 document.querySelectorAll('.lb-tab-btn').forEach((b) => {
-                    b.className = b === btn
-                        ? 'lb-tab-btn px-3 py-1.5 text-xs font-extrabold border-b-2 border-violet-500 text-white'
-                        : 'lb-tab-btn px-3 py-1.5 text-xs font-extrabold border-b-2 border-transparent text-slate-400 hover:text-white';
+                    b.className = b === btn ? 'lb-tab-btn px-3 py-1.5 text-xs font-extrabold border-b-2 border-violet-500 text-white' : 'lb-tab-btn px-3 py-1.5 text-xs font-extrabold border-b-2 border-transparent text-slate-400 hover:text-white';
                 });
                 renderLeaderboardList();
             });
         });
 
         document.addEventListener('visibilitychange', () => {
-            if (document.hidden && (state.status === 'PLAYING' || state.status === 'COUNTDOWN')) {
-                pauseGame();
-            }
+            if (document.hidden && (state.status === 'PLAYING' || state.status === 'COUNTDOWN')) pauseGame();
         });
-
         window.addEventListener('resize', resizeCanvases);
 
+        // Cloud Sync (deviceType intentionally excluded from cloud & local profile)
         async function initCloudAccount() {
             let syncId = localStorage.getItem('tetris_sync_id_v1');
-            if (!syncId) {
-                syncId = generateSyncId();
-                localStorage.setItem('tetris_sync_id_v1', syncId);
-            }
+            if (!syncId) { syncId = generateSyncId(); localStorage.setItem('tetris_sync_id_v1', syncId); }
             cloud.syncId = syncId;
             updateAccountUI();
-
             try {
-                let firebaseConfig = null;
-                if (USER_FIREBASE_CONFIG && USER_FIREBASE_CONFIG.apiKey && USER_FIREBASE_CONFIG.projectId) {
-                    firebaseConfig = USER_FIREBASE_CONFIG;
-                } else if (typeof __firebase_config !== 'undefined') {
-                    firebaseConfig = JSON.parse(__firebase_config);
-                }
-
-                if (!firebaseConfig) {
-                    const badge = document.getElementById('account-status-badge');
-                    if (badge) {
-                        badge.textContent = 'Firebase 설정 대기중';
-                        badge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30';
-                    }
-                    return;
-                }
-
+                let firebaseConfig = (USER_FIREBASE_CONFIG && USER_FIREBASE_CONFIG.apiKey && USER_FIREBASE_CONFIG.projectId)
+                    ? USER_FIREBASE_CONFIG
+                    : (typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null);
+                if (!firebaseConfig) return;
                 const app = initializeApp(firebaseConfig);
                 cloud.auth = getAuth(app);
                 cloud.db = getFirestore(app);
-
-                if (USER_FIREBASE_CONFIG && USER_FIREBASE_CONFIG.apiKey) {
-                    await signInAnonymously(cloud.auth);
-                } else if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                    await signInWithCustomToken(cloud.auth, __initial_auth_token);
-                } else {
-                    await signInAnonymously(cloud.auth);
-                }
-
+                await signInAnonymously(cloud.auth);
                 onAuthStateChanged(cloud.auth, async (user) => {
                     if (!user) return;
                     cloud.user = user;
                     cloud.ready = true;
-
                     const badge = document.getElementById('account-status-badge');
-                    if (badge) {
-                        badge.textContent = '클라우드 연결됨';
-                        badge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
-                    }
-
+                    if (badge) { badge.textContent = '클라우드 연결됨'; badge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'; }
                     await loadOrCreateCloudProfile(cloud.syncId);
                     subscribeLeaderboard();
                 });
@@ -2610,9 +2182,7 @@
         function generateSyncId() {
             const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
             let code = 'TR-';
-            for (let i = 0; i < 6; i++) {
-                code += chars.charAt(Math.floor(Math.random() * chars.length));
-            }
+            for (let i = 0; i < 6; i++) code += chars.charAt(Math.floor(Math.random() * chars.length));
             return code;
         }
 
@@ -2623,41 +2193,19 @@
         async function loadOrCreateCloudProfile(syncId) {
             if (!cloud.ready || !cloud.db) return false;
             try {
-                const ref = getProfileDocRef(syncId);
-                const snap = await getDoc(ref);
+                const snap = await getDoc(getProfileDocRef(syncId));
                 if (snap.exists()) {
                     const data = snap.data();
-                    if (data.nickname) {
-                        cloud.nickname = data.nickname;
-                        localStorage.setItem('tetris_nickname_v1', data.nickname);
-                    }
+                    if (data.nickname) { cloud.nickname = data.nickname; localStorage.setItem('tetris_nickname_v1', data.nickname); }
                     if (data.bests) {
-                        if (data.bests['40L'] && (!state.bests['40L'] || data.bests['40L'] < state.bests['40L'])) {
-                            state.bests['40L'] = data.bests['40L'];
-                        }
-                        if (data.bests['BLITZ'] && data.bests['BLITZ'] > (state.bests['BLITZ'] || 0)) {
-                            state.bests['BLITZ'] = data.bests['BLITZ'];
-                        }
-                        if (data.bests['ZEN'] && data.bests['ZEN'] > (state.bests['ZEN'] || 0)) {
-                            state.bests['ZEN'] = data.bests['ZEN'];
-                        }
+                        if (data.bests['40L'] && (!state.bests['40L'] || data.bests['40L'] < state.bests['40L'])) state.bests['40L'] = data.bests['40L'];
+                        if (data.bests['BLITZ'] && data.bests['BLITZ'] > (state.bests['BLITZ'] || 0)) state.bests['BLITZ'] = data.bests['BLITZ'];
+                        if (data.bests['ZEN'] && data.bests['ZEN'] > (state.bests['ZEN'] || 0)) state.bests['ZEN'] = data.bests['ZEN'];
                         localStorage.setItem('tetrio_solo_bests_v1', JSON.stringify(state.bests));
                     }
-                    if (data.handling) {
-                        Object.assign(state.handling, data.handling);
-                        localStorage.setItem('tetrio_solo_handling_v1', JSON.stringify(state.handling));
-                        syncHandlingSliders();
-                    }
-                    if (data.keybinds) {
-                        Object.assign(state.keybinds, data.keybinds);
-                        localStorage.setItem('tetrio_solo_keybinds_v1', JSON.stringify(state.keybinds));
-                        updateControlsGuideUI();
-                    }
-                    if (typeof data.zenAutoGravity === 'boolean') {
-                        state.zenAutoGravity = data.zenAutoGravity;
-                        localStorage.setItem('tetrio_solo_zen_auto_v1', state.zenAutoGravity ? '1' : '0');
-                        updateZenAutoButtonUI();
-                    }
+                    if (data.handling) { Object.assign(state.handling, data.handling); localStorage.setItem('tetrio_solo_handling_v1', JSON.stringify(state.handling)); syncHandlingSliders(); }
+                    if (data.keybinds) { Object.assign(state.keybinds, data.keybinds); localStorage.setItem('tetrio_solo_keybinds_v1', JSON.stringify(state.keybinds)); updateControlsGuideUI(); }
+                    if (typeof data.zenAutoGravity === 'boolean') { state.zenAutoGravity = data.zenAutoGravity; localStorage.setItem('tetrio_solo_zen_auto_v1', state.zenAutoGravity ? '1' : '0'); updateZenAutoButtonUI(); }
                 } else {
                     await saveCloudProfile();
                 }
@@ -2665,7 +2213,6 @@
                 updateHUD();
                 return true;
             } catch (e) {
-                console.warn('Failed to load cloud profile:', e);
                 return false;
             }
         }
@@ -2675,25 +2222,17 @@
             try {
                 const dot = document.getElementById('cloud-sync-dot');
                 if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse';
-
-                const ref = getProfileDocRef(cloud.syncId);
-                await setDoc(ref, {
+                await setDoc(getProfileDocRef(cloud.syncId), {
                     syncId: cloud.syncId,
                     nickname: cloud.nickname,
-                    bests: {
-                        '40L': state.bests['40L'] || null,
-                        'BLITZ': state.bests['BLITZ'] || 0,
-                        'ZEN': state.bests['ZEN'] || 0
-                    },
+                    bests: { '40L': state.bests['40L'] || null, 'BLITZ': state.bests['BLITZ'] || 0, 'ZEN': state.bests['ZEN'] || 0 },
                     handling: state.handling,
                     keybinds: state.keybinds,
                     zenAutoGravity: state.zenAutoGravity,
                     updatedAt: Date.now()
                 }, { merge: true });
-
                 if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
             } catch (e) {
-                console.warn('Failed to save cloud profile:', e);
                 const dot = document.getElementById('cloud-sync-dot');
                 if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-rose-500';
             }
@@ -2701,36 +2240,21 @@
 
         function subscribeLeaderboard() {
             if (!cloud.ready || !cloud.db) return;
-            try {
-                const colRef = collection(cloud.db, 'artifacts', cloud.appId, 'public', 'data', 'tetris_profiles');
-                onSnapshot(colRef, (snapshot) => {
-                    const list = [];
-                    snapshot.forEach((docSnap) => {
-                        const d = docSnap.data();
-                        if (d && d.syncId) list.push(d);
-                    });
-                    cloud.leaderboardData = list;
-                    renderLeaderboardList();
-                }, (err) => {
-                    console.warn('Leaderboard snapshot error:', err);
-                });
-            } catch (e) {
-                console.warn('Leaderboard subscription error:', e);
-            }
+            onSnapshot(collection(cloud.db, 'artifacts', cloud.appId, 'public', 'data', 'tetris_profiles'), (snapshot) => {
+                const list = [];
+                snapshot.forEach((docSnap) => { const d = docSnap.data(); if (d && d.syncId) list.push(d); });
+                cloud.leaderboardData = list;
+                renderLeaderboardList();
+            });
         }
 
         function updateAccountUI() {
             const headerNick = document.getElementById('header-nickname');
             if (headerNick) headerNick.textContent = cloud.nickname;
-
             const dispId = document.getElementById('display-user-id');
             if (dispId) dispId.textContent = cloud.syncId || '생성 중...';
-
             const inputNick = document.getElementById('input-nickname');
-            if (inputNick && document.activeElement !== inputNick) {
-                inputNick.value = cloud.nickname;
-            }
-
+            if (inputNick && document.activeElement !== inputNick) inputNick.value = cloud.nickname;
             const c40 = document.getElementById('my-cloud-40L');
             const cBlitz = document.getElementById('my-cloud-BLITZ');
             const cZen = document.getElementById('my-cloud-ZEN');
@@ -2742,63 +2266,37 @@
         function renderLeaderboardList() {
             const container = document.getElementById('leaderboard-list');
             if (!container) return;
-
             const mode = cloud.activeLbTab || '40L';
-            const filtered = cloud.leaderboardData.filter((item) => {
-                if (!item.bests) return false;
-                if (mode === '40L') return typeof item.bests['40L'] === 'number' && item.bests['40L'] > 0;
-                if (mode === 'BLITZ') return typeof item.bests['BLITZ'] === 'number' && item.bests['BLITZ'] > 0;
-                return typeof item.bests['ZEN'] === 'number' && item.bests['ZEN'] > 0;
-            });
-
-            filtered.sort((a, b) => {
-                if (mode === '40L') return a.bests['40L'] - b.bests['40L'];
-                return b.bests[mode] - a.bests[mode];
-            });
-
+            const filtered = cloud.leaderboardData.filter((item) => item.bests && typeof item.bests[mode] === 'number' && item.bests[mode] > 0);
+            filtered.sort((a, b) => mode === '40L' ? a.bests['40L'] - b.bests['40L'] : b.bests[mode] - a.bests[mode]);
             const top = filtered.slice(0, 20);
             if (top.length === 0) {
                 container.innerHTML = '<div class="text-center text-xs text-slate-500 py-8">아직 등록된 기록이 없습니다. 첫 기록의 주인공이 되어보세요!</div>';
                 return;
             }
-
             container.innerHTML = '';
             top.forEach((entry, idx) => {
                 const isMe = entry.syncId === cloud.syncId;
                 const row = document.createElement('div');
-                row.className = 'flex items-center justify-between px-3 py-2 rounded-xl border text-xs ' +
-                    (isMe ? 'bg-violet-600/20 border-violet-500/40' : 'bg-[#111118] border-white/5');
-
-                const valStr = mode === '40L'
-                    ? formatTime(entry.bests['40L'])
-                    : Number(entry.bests[mode]).toLocaleString() + ' pts';
-
+                row.className = 'flex items-center justify-between px-3 py-2 rounded-xl border text-xs ' + (isMe ? 'bg-violet-600/20 border-violet-500/40' : 'bg-[#111118] border-white/5');
+                const valStr = mode === '40L' ? formatTime(entry.bests['40L']) : Number(entry.bests[mode]).toLocaleString() + ' pts';
                 const rankColor = idx === 0 ? 'text-amber-400' : idx === 1 ? 'text-slate-300' : idx === 2 ? 'text-amber-600' : 'text-slate-500';
-
-                row.innerHTML = `
-                    <div class="flex items-center gap-2.5 min-w-0">
-                        <span class="font-mono-num font-black w-5 text-center ${rankColor}">#${idx + 1}</span>
-                        <div class="truncate">
-                            <span class="font-bold text-white">${escapeHtml(entry.nickname || 'Player')}</span>
-                            <span class="text-[10px] font-mono-num text-slate-500 ml-1.5">${escapeHtml(entry.syncId)}</span>
-                        </div>
-                    </div>
-                    <span class="font-mono-num font-extrabold text-emerald-300 shrink-0 ml-2">${valStr}</span>
-                `;
+                row.innerHTML = `<div class="flex items-center gap-2.5 min-w-0"><span class="font-mono-num font-black w-5 text-center ${rankColor}">#${idx + 1}</span><div class="truncate"><span class="font-bold text-white">${escapeHtml(entry.nickname || 'Player')}</span><span class="text-[10px] font-mono-num text-slate-500 ml-1.5">${escapeHtml(entry.syncId)}</span></div></div><span class="font-mono-num font-extrabold text-emerald-300 shrink-0 ml-2">${valStr}</span>`;
                 container.appendChild(row);
             });
         }
 
         function escapeHtml(str) {
-            return String(str)
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;');
+            return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
         }
 
         window.addEventListener('DOMContentLoaded', () => {
-            resizeCanvases();
+            if (!state.deviceType) {
+                document.getElementById('device-select-modal').classList.remove('hidden');
+            } else {
+                document.getElementById('device-select-modal').classList.add('hidden');
+            }
+            applyDeviceModeUI();
             syncHandlingSliders();
             updateControlsGuideUI();
             updateZenAutoButtonUI();
